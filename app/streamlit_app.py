@@ -31,7 +31,7 @@ st.markdown("""
   .kcard {border: 1px solid rgba(11,11,11,0.10); border-radius: 12px; padding: 12px 14px;
           background: #fff; min-height: 112px;}
   .klabel {color: #666; font-size: 13px; margin-bottom: 2px;}
-  .kval {color: #191919; font-size: 24px; white-space: nowrap; font-weight: 650; line-height: 1.2;}
+  .kval {color: #191919; font-size: clamp(17px, 1.6vw, 24px); white-space: nowrap; font-weight: 650; line-height: 1.2;}
   .ksub {color: #666; font-size: 12.5px; margin-top: 4px;}
   .pos {color: #006c10; font-weight: 600;} .neg {color: #dc3c3d; font-weight: 600;}
   .insight {color: #444; font-size: 14px; margin: -6px 0 18px 2px;}
@@ -156,7 +156,7 @@ k = kpis(flt)
 st.markdown('<div class="section">Current selection</div>', unsafe_allow_html=True)
 c = st.columns(6)
 card(c[0], "Orders", f"{k['orders']:,}")
-card(c[1], "GMV", f"Rs {k['gmv']/1e7:,.2f} Cr", f"Rs {k['gmv']/1e5:,.0f} lakh")
+card(c[1], "GMV (Rs Cr)", f"{k['gmv']/1e7:,.2f}", f"Rs {k['gmv']/1e5:,.0f} lakh")
 card(c[2], "AOV", money(k["aov"], 0))
 card(c[3], "Margin / order", money(k["cm"]))
 card(c[4], "Repeat rate", f"{k['repeat']:.1f}%", "customers with 2+ orders")
