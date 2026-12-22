@@ -16,19 +16,30 @@ at.sidebar.slider[0].set_value((1, 8)).run()
 assert not at.exception, at.exception
 print("pre-launch only: OK")
 
-# bonus tab: ask the data (typed question, then own SQL incl. a blocked one)
+# bonus tab: ask-the-data chat (two turns, history kept)
 at = AppTest.from_file("../app/streamlit_app.py", default_timeout=120).run()
-at.text_input[0].set_value("Which city loses the most money at night?")
-next(b for b in at.button if b.label == "Ask").click().run()
+at.chat_input[0].set_value("Which city loses the most money at night?").run()
 assert not at.exception, at.exception
 assert any("Hyderabad" in m.value for m in at.markdown), "expected Hyderabad as worst night city"
-assert any("is_night" in c.value for c in at.code), "SQL should be shown"
-print("ask the data (question): OK")
-at.text_area[0].set_value("DROP TABLE orders")
-next(b for b in at.button if b.label == "Run SQL").click().run()
+at.chat_input[0].set_value("Refund rate night vs day").run()
 assert not at.exception, at.exception
-assert any("Only SELECT" in e.value for e in at.error), "DROP must be blocked"
-at.text_area[0].set_value("SELECT COUNT(*) AS n FROM orders")
-next(b for b in at.button if b.label == "Run SQL").click().run()
-assert not at.exception and not at.error, (at.exception, at.error)
-print("ask the data (own SQL, sandbox): OK")
+assert len(at.session_state["chat"]) == 2, "chat history should keep both turns"
+assert any("is_night" in c.value for c in at.code), "SQL should be shown"
+print("ask-the-data chat: OK")
+
+# SQL sandbox used by the chat
+import sys
+sys.path.insert(0, "../app")
+import ask_data
+con = ask_data.connect()
+for bad in ["DROP TABLE orders", "select 1; drop table orders", "COPY orders TO 'x.csv'",
+            "select * from read_csv('../data/raw/stores.csv')", "select * from '../data/raw/stores.csv'"]:
+    try:
+        ask_data.run_sql(con, bad)
+        raise AssertionError(f"not blocked: {bad}")
+    except AssertionError:
+        raise
+    except Exception:
+        pass
+assert ask_data.run_sql(con, "SELECT COUNT(*) AS n FROM orders").n[0] == 316981
+print("SQL sandbox: OK")

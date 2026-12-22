@@ -1,8 +1,7 @@
 """'Ask the data': a plain-English question -> one read-only SQL query -> table + chart.
 
 No LLM and no network: a rule-based parser maps the question onto a metric, a breakdown and
-filters (definitions match outputs/answers.md). Users can also write their own SELECT.
-The SQL is always shown, and runs in a locked-down DuckDB: in-memory copies of the dashboard
+filters (definitions match outputs/answers.md). The SQL is always shown, and runs in a locked-down DuckDB: in-memory copies of the dashboard
 tables, file and network access disabled, configuration locked, SELECT-only check,
 500-row cap, 10-second timeout.
 """
@@ -212,8 +211,9 @@ def summarise(df: pd.DataFrame) -> str:
     """One plain sentence from the result, without any model."""
     if df.empty:
         return "No rows match."
-    num = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c]) and c != "orders"]
-    val = num[0] if num else df.columns[-1]
+    cols = list(df.columns[1:]) if len(df) > 1 else list(df.columns)
+    num = [c for c in cols if pd.api.types.is_numeric_dtype(df[c])]
+    val = next((c for c in num if c != "orders"), num[0] if num else df.columns[-1])
 
     def fmt(v):
         if isinstance(v, numbers.Integral) and not isinstance(v, bool):

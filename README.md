@@ -16,7 +16,7 @@ India AI Open, Round 2, Data Analyst (Gen AI) build.
 | `outputs/` | Generated: `answers.md`, `data_quality.md`, `unit_economics.md`, `experiment.md`, `bonus.md` |
 | `app/streamlit_app.py` | Streamlit dashboard (M5): KPIs, filters, unit economics, drill-down, experiment, halo & forecast, ask the data |
 | `app/ask_data.py` | "Ask the data": plain-English question to one read-only SQL query (rule-based, no LLM, no network), run in a locked-down DuckDB |
-| `tests/test_app.py` | Streamlit smoke test of every tab, filters, the question box and the SQL sandbox (run from `tests/`) |
+| `tests/test_app.py` | Streamlit smoke test of every tab, filters, the ask-the-data chat and its SQL sandbox (run from `tests/`) |
 | `tests/verify_answers.py` | Independent pandas re-computation of all 12 answers + sensitivity to alternative definitions |
 | `docs/ai_log.md` | Where AI helped, how it was checked, where it was wrong |
 

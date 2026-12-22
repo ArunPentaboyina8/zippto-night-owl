@@ -467,57 +467,65 @@ with tabs[5]:
     with st.expander("Full method, backtest and city split"):
         st.markdown((OUTPUTS / "bonus.md").read_text())
 
-# ------------------------------------------------------------------ bonus: ask the data
+# ------------------------------------------------------------------ bonus: ask the data (chat)
+EXAMPLES = ["Which city loses the most money at night?", "Margin per order night vs day",
+            "Night orders by week since launch", "Margin per order by experiment group at night",
+            "Which store has the worst night margin?", "Refund rate night vs day",
+            "On-time % night vs day", "Which hour has the most orders?"]
+
+
+def _queue_example():
+    st.session_state.pending_q = st.session_state.ask_example
+    st.session_state.ask_example = None
+
+
+def show_answer(item):
+    with st.chat_message("user"):
+        st.write(item["q"])
+    with st.chat_message("assistant"):
+        st.caption("How I read it: " + item["explanation"])
+        if "error" in item:
+            st.error(item["error"])
+        else:
+            r = item["df"]
+            st.markdown(ask_data.summarise(r))
+            st.dataframe(r, hide_index=True, width="stretch")
+            num = [cc for cc in r.columns[1:] if pd.api.types.is_numeric_dtype(r[cc])]
+            if 1 < len(r) <= 40 and num:
+                y = num[0]
+                fig = go.Figure(go.Bar(x=r.iloc[:, 0].astype(str), y=r[y],
+                                       marker_color=[RED if v < 0 else BLUE for v in r[y]],
+                                       hovertemplate="%{x}<br>%{y:,.2f}<extra></extra>"))
+                fig.update_layout(title=ask_data.label(y), showlegend=False)
+                fig.add_hline(y=0, line_color=AXIS)
+                st.plotly_chart(style(fig, 300), width="stretch", key=f"ask_chart_{item['n']}")
+        with st.expander("SQL used"):
+            st.code(item["sql"], language="sql")
+
+
 with tabs[6]:
-    st.markdown("Ask a question in plain English. It is turned into **one read-only SQL query** "
-                "(shown below every answer) and run on the same cleaned order table as the dashboard. "
-                "Rule-based, so no AI service and no data leaves the app. Definitions match the 12 answers.")
-    examples = ["Which city loses the most money at night?", "Margin per order night vs day",
-                "Night orders by week since launch", "Margin per order by experiment group at night",
-                "Which store has the worst night margin?", "Refund rate night vs day",
-                "On-time % night vs day", "Which hour has the most orders?"]
-    ex = st.pills("Try one", examples, key="ask_example")
-    with st.form("ask_form", clear_on_submit=False):
-        q = st.text_input("Your question", value=ex or "",
-                          placeholder="e.g. AOV by city at night in weeks 9-16")
-        go_btn = st.form_submit_button("Ask", type="primary")
-    question = q.strip() if go_btn else (ex or "")
+    st.markdown("Chat with the data in plain English. Each question becomes **one read-only SQL query** "
+                "on the same cleaned order table as the dashboard; the query is shown under every answer. "
+                "Rule-based, so no AI service is called and no data leaves the app. "
+                "Definitions match the 12 answers.")
+    st.session_state.setdefault("chat", [])
+    st.pills("Try one", EXAMPLES, key="ask_example", on_change=_queue_example)
+    history = st.container()
+    typed = st.chat_input("Ask about orders, GMV, AOV, margin, on-time, refunds by city, hour, week or group",
+                          key="ask_input")
+    question = typed or st.session_state.pop("pending_q", None)
     if question:
         res = ask_data.ask(ask_con(), question)
-        with st.chat_message("user"):
-            st.write(question)
-        with st.chat_message("assistant"):
-            st.caption("How I read it: " + res["explanation"])
-            if "error" in res:
-                st.error(res["error"])
-            else:
-                r = res["df"]
-                st.markdown(ask_data.summarise(r))
-                st.dataframe(r, hide_index=True, width="stretch")
-                num = [cc for cc in r.columns[1:] if pd.api.types.is_numeric_dtype(r[cc])]
-                if 1 < len(r) <= 40 and num:
-                    y = num[0]
-                    colors = [RED if v < 0 else BLUE for v in r[y]]
-                    fig = go.Figure(go.Bar(x=r.iloc[:, 0].astype(str), y=r[y], marker_color=colors,
-                                           hovertemplate="%{x}<br>%{y:,.2f}<extra></extra>"))
-                    fig.update_layout(title=ask_data.label(y), showlegend=False)
-                    fig.add_hline(y=0, line_color=AXIS)
-                    st.plotly_chart(style(fig, 300), width="stretch")
-            st.code(res["sql"], language="sql")
-
-    with st.expander("Write your own SQL (SELECT only, sandboxed)"):
-        st.markdown("Tables and columns:")
-        st.code(ask_data.SCHEMA.strip(), language="text")
-        own = st.text_area("SQL", value="SELECT city, ROUND(AVG(contribution_margin), 2) AS night_margin\n"
-                                        "FROM orders WHERE is_night GROUP BY city ORDER BY night_margin",
-                           height=110)
-        if st.button("Run SQL"):
-            try:
-                st.dataframe(ask_data.run_sql(ask_con(), own), hide_index=True, width="stretch")
-            except Exception as e:
-                st.error(str(e))
-        st.caption(f"Safety: in-memory copy of the tables, file and network access disabled, settings locked, "
-                   f"one SELECT only, max {ask_data.MAX_ROWS} rows, {ask_data.TIMEOUT_S}-second timeout.")
+        st.session_state.chat.append({"q": question, "n": len(st.session_state.chat), **res})
+        st.session_state.chat = st.session_state.chat[-10:]
+    with history:
+        if not st.session_state.chat:
+            st.info("Pick an example above or type a question below.")
+        for item in st.session_state.chat:
+            show_answer(item)
+        if st.session_state.chat and st.button("Clear chat"):
+            st.session_state.chat = []
+            st.rerun()
 
 # ------------------------------------------------------------------ 12 answers + DQ
 with tabs[7]:
