@@ -483,19 +483,27 @@ def show_answer(item):
     with st.chat_message("user"):
         st.write(item["q"])
     with st.chat_message("assistant"):
-        st.caption("How I read it: " + item["explanation"])
+        st.caption(f"Answered by: {item.get('source', 'Built-in rules')} · " + item["explanation"])
         if "error" in item:
             st.error(item["error"])
         else:
             r = item["df"]
             st.markdown(ask_data.summarise(r))
             st.dataframe(r, hide_index=True, width="stretch")
-            num = [cc for cc in r.columns[1:] if pd.api.types.is_numeric_dtype(r[cc])]
-            if 1 < len(r) <= 40 and num:
+            ax_cols = {"week", "hour_ist"}
+            num = [cc for cc in r.columns[1:] if pd.api.types.is_numeric_dtype(r[cc]) and cc not in ax_cols]
+            x0 = r.columns[0]
+            if num and 1 < len(r) <= 40 and r[x0].is_unique:
                 y = num[0]
-                fig = go.Figure(go.Bar(x=r.iloc[:, 0].astype(str), y=r[y],
-                                       marker_color=[RED if v < 0 else BLUE for v in r[y]],
-                                       hovertemplate="%{x}<br>%{y:,.2f}<extra></extra>"))
+                if x0 in ax_cols:   # one series over weeks / hours -> line
+                    fig = go.Figure(go.Scatter(x=r[x0], y=r[y], mode="lines+markers",
+                                               line=dict(color=BLUE, width=2), marker=dict(size=8),
+                                               hovertemplate="%{x}<br>%{y:,.2f}<extra></extra>"))
+                    fig.update_xaxes(title_text=ask_data.label(x0), dtick=1)
+                else:               # categories -> bars, losses in red
+                    fig = go.Figure(go.Bar(x=r[x0].astype(str), y=r[y],
+                                           marker_color=[RED if v < 0 else BLUE for v in r[y]],
+                                           hovertemplate="%{x}<br>%{y:,.2f}<extra></extra>"))
                 fig.update_layout(title=ask_data.label(y), showlegend=False)
                 fig.add_hline(y=0, line_color=AXIS)
                 st.plotly_chart(style(fig, 300), width="stretch", key=f"ask_chart_{item['n']}")
@@ -504,10 +512,13 @@ def show_answer(item):
 
 
 with tabs[6]:
-    st.markdown("Chat with the data in plain English. Each question becomes **one read-only SQL query** "
-                "on the same cleaned order table as the dashboard; the query is shown under every answer. "
-                "Rule-based, so no AI service is called and no data leaves the app. "
-                "Definitions match the 12 answers.")
+    gem_key = ask_data.find_key(st.secrets)
+    st.markdown("Chat with the data in plain English. **Gemini** turns each question into **one read-only SQL "
+                "query**, which runs on the same cleaned order table as the dashboard; the query is shown under "
+                "every answer. Gemini sees only your question and the table descriptions, never the order data. "
+                "If Gemini is unavailable, built-in rules answer instead.")
+    if not gem_key:
+        st.caption("Gemini is not configured here, so the built-in rules are answering.")
     st.session_state.setdefault("chat", [])
     st.pills("Try one", EXAMPLES, key="ask_example", on_change=_queue_example)
     history = st.container()
@@ -515,7 +526,9 @@ with tabs[6]:
                           key="ask_input")
     question = typed or st.session_state.pop("pending_q", None)
     if question:
-        res = ask_data.ask(ask_con(), question)
+        hist = [(h["q"], h["sql"]) for h in st.session_state.chat[-3:] if h.get("sql")]
+        with st.spinner("Thinking..."):
+            res = ask_data.ask(ask_con(), question, key=gem_key, history=hist)
         st.session_state.chat.append({"q": question, "n": len(st.session_state.chat), **res})
         st.session_state.chat = st.session_state.chat[-10:]
     with history:

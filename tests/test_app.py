@@ -1,5 +1,9 @@
 """Smoke test: the dashboard runs without exceptions (all tabs render)."""
+import os
+
 from streamlit.testing.v1 import AppTest
+
+os.environ["ASK_DATA_OFFLINE"] = "1"  # smoke test uses the built-in rules; Gemini is tested in eval_chat.py
 
 at = AppTest.from_file("../app/streamlit_app.py", default_timeout=120).run()
 assert not at.exception, at.exception

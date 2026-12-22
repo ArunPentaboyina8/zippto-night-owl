@@ -1,13 +1,21 @@
-"""'Ask the data': a plain-English question -> one read-only SQL query -> table + chart.
+"""'Ask the data' chat: a plain-English question -> one read-only SQL query -> table + chart.
 
-No LLM and no network: a rule-based parser maps the question onto a metric, a breakdown and
-filters (definitions match outputs/answers.md). The SQL is always shown, and runs in a locked-down DuckDB: in-memory copies of the dashboard
-tables, file and network access disabled, configuration locked, SELECT-only check,
-500-row cap, 10-second timeout.
+Who writes the SQL:
+  1. Gemini (gemini-3.5-flash-lite, then gemini-3.8-flash as backup) when GEMINI_API_KEY is set
+     in Streamlit secrets, the environment, or a local .env file. Gemini receives only the question,
+     the table descriptions below and the SQL of the last few chat turns - never order data.
+  2. A rule-based parser (no network) if there is no key or Gemini fails. Its definitions match
+     outputs/answers.md.
+
+Whoever writes it, the SQL is shown to the user and runs in a locked-down DuckDB: in-memory copies
+of the dashboard tables, file and network access disabled, configuration locked, SELECT-only
+check, 500-row cap, 10-second timeout.
 """
 from __future__ import annotations
 
+import json
 import numbers
+import os
 import re
 import threading
 from pathlib import Path
@@ -16,6 +24,10 @@ import duckdb
 import pandas as pd
 
 DATA = Path(__file__).resolve().parent / "data"
+ROOT = Path(__file__).resolve().parent.parent
+GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]  # fast first, stronger backup
+GEMINI_TIMEOUT_MS = {"gemini-3.5-flash-lite": 15_000, "gemini-3.8-flash": 12_000}
+GEMINI_BUSY_RETRIES = 3  # quick retries when Google answers 429/503 "busy" (these fail fast)
 MAX_ROWS = 500
 TIMEOUT_S = 10
 
@@ -200,6 +212,88 @@ def rule_sql(question: str) -> tuple[str, str]:
     return sql, expl
 
 
+
+# ------------------------------------------------------------------ Gemini
+LLM_SYSTEM = f"""You turn a question about Zippto's quick-commerce orders into ONE DuckDB SQL query.
+Return JSON with two fields: sql and explanation.
+Rules for sql:
+- A single SELECT (or WITH ... SELECT). No DDL or DML, no PRAGMA, SET, COPY, ATTACH, INSTALL, LOAD
+  and no file or table functions such as read_csv or read_parquet. Use only the tables and columns below.
+- Round money and percentages to 2 decimals, use readable snake_case column aliases, add ORDER BY
+  when ranking, and return at most 200 rows.
+Definitions you must follow (they match the official answers):
+- Margin per order = AVG(contribution_margin); total margin = SUM(contribution_margin).
+- AOV = AVG(gmv). Net GMV = SUM(gmv) - SUM(refund_amount).
+- On-time % = 100 * AVG(on_time::INT). Refund rate % = 100 * SUM(refund_amount) / SUM(gmv).
+- Night = is_night. Night delivery only exists since launch, so whenever night is compared with day,
+  or a night share is asked, filter on since_launch unless the user explicitly asks for all time.
+- Repeat customer = customer with 2 or more orders in the scope asked about.
+- Per assigned user in the experiment = orders divided by the number of users per group in table assignment.
+If the question cannot be answered from these tables, return sql as an empty string and say why.
+explanation: one short plain-English sentence saying what the query computes and any assumption made.
+{SCHEMA}"""
+
+LLM_SCHEMA = {
+    "type": "object",
+    "properties": {"sql": {"type": "string"}, "explanation": {"type": "string"}},
+    "required": ["sql", "explanation"],
+}
+
+
+def _clean_key(v) -> str | None:
+    v = str(v or "").strip().strip('"').strip("'").strip()
+    return v or None
+
+
+def find_key(secrets=None) -> str | None:
+    """GEMINI_API_KEY from Streamlit secrets, then the environment, then ROOT/.env. None if absent."""
+    if os.environ.get("ASK_DATA_OFFLINE"):
+        return None
+    try:
+        if secrets is not None and "GEMINI_API_KEY" in secrets:
+            return _clean_key(secrets["GEMINI_API_KEY"])
+    except Exception:  # no secrets.toml at all
+        pass
+    if os.environ.get("GEMINI_API_KEY"):
+        return _clean_key(os.environ["GEMINI_API_KEY"])
+    env = ROOT / ".env"
+    if env.exists():
+        for line in env.read_text().splitlines():
+            if line.strip().startswith("GEMINI_API_KEY="):
+                return _clean_key(line.split("=", 1)[1])
+    return None
+
+
+def gemini_sql(question: str, key: str, model: str, history=(), error: str | None = None) -> tuple[str, str]:
+    """Ask one Gemini model for {sql, explanation}. Raises on API errors or unusable output."""
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client(api_key=key, http_options=types.HttpOptions(
+        timeout=GEMINI_TIMEOUT_MS.get(model, 15_000),
+        retry_options=types.HttpRetryOptions(attempts=GEMINI_BUSY_RETRIES, initial_delay=1.0, max_delay=3.0,
+                                             http_status_codes=[429, 503])))
+    parts = []
+    if history:
+        parts.append("Earlier in this chat (use it for follow-up questions):")
+        parts += [f"Q: {q}\nSQL: {s}" for q, s in history]
+    parts.append(f"Question: {question}")
+    if error:
+        parts.append(f"Your previous SQL for this question failed with this error; return a corrected query:\n{error}")
+    resp = client.models.generate_content(
+        model=model,
+        contents="\n\n".join(parts),
+        config=types.GenerateContentConfig(
+            system_instruction=LLM_SYSTEM,
+            response_mime_type="application/json",
+            response_json_schema=LLM_SCHEMA,
+            thinking_config=types.ThinkingConfig(thinking_level="low"),
+        ),
+    )
+    out = json.loads(resp.text)
+    return str(out.get("sql", "")), str(out.get("explanation", ""))
+
+
 # ------------------------------------------------------------------ answer text
 def label(col: str) -> str:
     """margin_per_order_rs -> 'margin per order (Rs)'."""
@@ -212,7 +306,7 @@ def summarise(df: pd.DataFrame) -> str:
     if df.empty:
         return "No rows match."
     cols = list(df.columns[1:]) if len(df) > 1 else list(df.columns)
-    num = [c for c in cols if pd.api.types.is_numeric_dtype(df[c])]
+    num = [c for c in cols if pd.api.types.is_numeric_dtype(df[c]) and (c not in ("week", "hour_ist") or len(df) == 1)]
     val = next((c for c in num if c != "orders"), num[0] if num else df.columns[-1])
 
     def fmt(v):
@@ -231,10 +325,28 @@ def summarise(df: pd.DataFrame) -> str:
             f"last: **{df[key].iloc[-1]}** ({fmt(df[val].iloc[-1])}).")
 
 
-def ask(con, question: str) -> dict:
-    """Question -> dict(sql, explanation, df | error)."""
+def ask(con, question: str, key: str | None = None, history=()) -> dict:
+    """Question -> dict(source, sql, explanation, df | error). Gemini first (if key), then rules."""
+    notes = []
+    if key:
+        for model in GEMINI_MODELS:
+            try:
+                sql, expl = gemini_sql(question, key, model, history)
+                src = f"Gemini ({model})"
+                if not sql.strip():
+                    return {"source": src, "sql": "", "explanation": expl, "error": expl or "No query."}
+                try:
+                    df = run_sql(con, sql)
+                except Exception as e:  # one repair round, feeding back the error
+                    sql, expl = gemini_sql(question, key, model, history, error=str(e)[:400])
+                    df = run_sql(con, sql)
+                return {"source": src, "sql": check_sql(sql), "explanation": expl, "df": df}
+            except Exception as e:
+                notes.append(f"{model}: {getattr(e, 'code', None) or type(e).__name__}")
     sql, expl = rule_sql(question)
+    if notes:
+        expl = "Gemini unavailable (" + ", ".join(map(str, notes)) + "), so the built-in rules answered. " + expl
     try:
-        return {"sql": sql, "explanation": expl, "df": run_sql(con, sql)}
+        return {"source": "Built-in rules", "sql": sql, "explanation": expl, "df": run_sql(con, sql)}
     except Exception as e:
-        return {"sql": sql, "explanation": expl, "error": str(e)}
+        return {"source": "Built-in rules", "sql": sql, "explanation": expl, "error": str(e)}

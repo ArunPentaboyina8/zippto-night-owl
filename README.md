@@ -15,8 +15,9 @@ India AI Open, Round 2, Data Analyst (Gen AI) build.
 | `src/bonus.py` | Bonus: day-order halo of night users (DiD + experiment), 4-week night demand forecast with backtest. Writes `outputs/bonus.md`, `halo_weekly.csv`, `forecast.csv` |
 | `outputs/` | Generated: `answers.md`, `data_quality.md`, `unit_economics.md`, `experiment.md`, `bonus.md` |
 | `app/streamlit_app.py` | Streamlit dashboard (M5): KPIs, filters, unit economics, drill-down, experiment, halo & forecast, ask the data |
-| `app/ask_data.py` | "Ask the data": plain-English question to one read-only SQL query (rule-based, no LLM, no network), run in a locked-down DuckDB |
+| `app/ask_data.py` | "Ask the data" chat: Gemini (gemini-3.5-flash-lite, backup gemini-3.8-flash) turns a question into one read-only SQL query; built-in rules if Gemini is unavailable; runs in a locked-down DuckDB |
 | `tests/test_app.py` | Streamlit smoke test of every tab, filters, the ask-the-data chat and its SQL sandbox (run from `tests/`) |
+| `tests/eval_chat.py` | Accuracy check of the chat: 10 official questions vs the verified answers, plus a follow-up and a prompt-injection test. Writes `outputs/chat_eval.md` |
 | `tests/verify_answers.py` | Independent pandas re-computation of all 12 answers + sensitivity to alternative definitions |
 | `docs/ai_log.md` | Where AI helped, how it was checked, where it was wrong |
 
@@ -29,6 +30,8 @@ python src/experiment.py
 python src/bonus.py
 streamlit run app/streamlit_app.py     # dashboard at http://localhost:8501
 ```
+
+The chat uses Gemini when `GEMINI_API_KEY` is set: locally in a `.env` file (git-ignored), on Streamlit Cloud under App settings > Secrets. Without a key it answers with the built-in rules. Gemini receives only the question, the table descriptions and the SQL of the last few turns, never order data.
 
 ## Definitions
 - **Night** = order placed 00:00-04:00 IST; everything else is day.
