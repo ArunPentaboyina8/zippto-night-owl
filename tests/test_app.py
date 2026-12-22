@@ -7,7 +7,9 @@ os.environ["ASK_DATA_OFFLINE"] = "1"  # smoke test uses the built-in rules; Gemi
 
 at = AppTest.from_file("../app/streamlit_app.py", default_timeout=120).run()
 assert not at.exception, at.exception
-print("default filters: OK")
+assert all(len(m.value) == 0 for m in at.sidebar.multiselect), "filters should start empty (= all)"
+assert any("316,981" in m.value for m in at.markdown), "empty filters must show all 316,981 orders"
+print("default filters (empty = all): OK")
 # narrow filters: one city, night band only, post-launch weeks
 at.sidebar.multiselect[0].set_value(["Hyderabad"]).run()
 at.sidebar.multiselect[1].set_value(["1 Night (00-04)"]).run()

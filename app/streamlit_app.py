@@ -129,11 +129,13 @@ with st.sidebar:
     st.markdown("### 🦉 Filters")
     cities = sorted(om.city.unique())
     bands = sorted(om.hour_band.unique())
-    sel_city = st.multiselect("City", cities, default=cities)
-    sel_band = st.multiselect("Hour band", bands, default=bands, format_func=lambda b: b[2:])
+    groups = ["free_delivery", "control"]
+    # Empty selection = all. Picking values narrows the dashboard to just those.
+    sel_city = st.multiselect("City", cities, placeholder="All cities") or cities
+    sel_band = st.multiselect("Hour band", bands, format_func=lambda b: b[2:],
+                              placeholder="All hour bands") or bands
     sel_week = st.slider("Weeks", 1, 16, (1, 16), help="Week 1 starts Mon 3 Aug. Week 9 = launch (28 Sep).")
-    sel_grp = st.multiselect("Experiment group", ["free_delivery", "control"],
-                             default=["free_delivery", "control"])
+    sel_grp = st.multiselect("Experiment group", groups, placeholder="All groups") or groups
     st.divider()
     st.caption("Data: cleaned, delivered orders, 3 Aug to 22 Nov 2026 (316,981 orders). "
                "Night = 00:00 to 04:00 IST. Margin includes the night store cost "
