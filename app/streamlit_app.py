@@ -11,6 +11,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import ask_data
+
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
 OUTPUTS = HERE.parent / "outputs"
@@ -48,10 +50,17 @@ def load():
     sn["week"] = ((pd.to_datetime(sn.night_date) - pd.Timestamp("2026-08-03")).dt.days // 7) + 1
     assign = pd.read_parquet(DATA / "assignment.parquet")
     weekly = pd.read_csv(OUTPUTS / "experiment_weekly.csv")
-    return om, sn, assign, weekly
+    halo = pd.read_csv(OUTPUTS / "halo_weekly.csv")
+    fc = pd.read_csv(OUTPUTS / "forecast.csv")
+    return om, sn, assign, weekly, halo, fc
 
 
-om, sn, assign, weekly = load()
+@st.cache_resource
+def ask_con():
+    return ask_data.connect()
+
+
+om, sn, assign, weekly, halo, fc = load()
 
 
 # ------------------------------------------------------------------ helpers
@@ -182,7 +191,8 @@ if kn["orders"] and kd["orders"]:
 
 st.write("")
 tabs = st.tabs(["📈 Overview", "💰 Unit economics", "⚖️ Break-even", "🔎 Drill-down",
-                "🧪 Experiment", "✅ 12 answers", "🧹 Data quality"])
+                "🧪 Experiment", "🔮 Halo & forecast", "💬 Ask the data", "✅ 12 answers", "🧹 Data quality"],
+               key="main_tabs")
 
 # ------------------------------------------------------------------ overview
 with tabs[0]:
@@ -400,8 +410,117 @@ with tabs[4]:
                               "Night orders / user": "{:.3f}"}).map(color_sign, subset=["Margin / order"])
         st.dataframe(sty, hide_index=True, width="stretch")
 
-# ------------------------------------------------------------------ 12 answers + DQ
+# ------------------------------------------------------------------ bonus: halo + forecast
 with tabs[5]:
-    st.markdown((OUTPUTS / "answers.md").read_text(), unsafe_allow_html=True)
+    st.markdown("**Do night customers also order more during the day?** Day orders per user per week. "
+                "'Night users' = placed at least one night order since launch (8,968 of 42,000 assigned users).")
+    fig = go.Figure()
+    fig.add_scatter(x=halo.week, y=halo.other_users, mode="lines+markers", name="Other users",
+                    line=dict(color=BLUE, width=2), marker=dict(size=8),
+                    hovertemplate="Week %{x}<br>Other users %{y:.3f} day orders/user<extra></extra>")
+    fig.add_scatter(x=halo.week, y=halo.night_users, mode="lines+markers", name="Night users",
+                    line=dict(color=ORANGE, width=2), marker=dict(size=8),
+                    hovertemplate="Week %{x}<br>Night users %{y:.3f} day orders/user<extra></extra>")
+    fig.add_vline(x=8.5, line_dash="dot", line_color=AXIS)
+    fig.add_annotation(x=8.5, y=1.0, yref="paper", text="Night launch", showarrow=False,
+                       xanchor="left", xshift=6, font=dict(color=INK2, size=12))
+    fig.update_layout(title="Day orders per user per week")
+    fig.update_xaxes(dtick=1, title_text="Week")
+    fig.update_yaxes(title_text="Day orders / user", range=[0.40, 0.45])
+    st.plotly_chart(style(fig, 340), width="stretch")
+    c = st.columns(3)
+    card(c[0], "Difference-in-differences", "-0.0066", "day orders/user/week · 95% CI -0.014 to +0.001 · p = 0.09")
+    card(c[1], "Experiment (causal)", "+0.34", "extra day orders per extra night order · CI -0.28 to +0.95")
+    card(c[2], "Verdict", "No halo", "nights add night orders only; slight dip hints at mild cannibalisation")
+    st.write("")
+    insight("Night ordering does not pull customers into more day orders, so the halo effect can't be "
+            "used to justify night losses.")
+
+    st.markdown("---")
+    st.markdown("**4-week night demand forecast** (weeks 17-20, 23 Nov to 20 Dec). Model: control-group "
+                "level + a free-delivery lift that decays at the rate fitted on weeks 9-16. Backtest error 1.5-2.1%.")
+    hist, fut = fc[fc.actual.notna()], fc[fc.forecast.notna()]
+    last = hist.iloc[[-1]]
+    fx = pd.concat([last.week, fut.week])
+    fy = pd.concat([last.actual, fut.forecast])
+    fig = go.Figure()
+    fig.add_scatter(x=hist.week, y=hist.actual, mode="lines+markers", name="Actual",
+                    line=dict(color=BLUE, width=2), marker=dict(size=8),
+                    hovertemplate="Week %{x}<br>Actual %{y:,.0f} night orders<extra></extra>")
+    for lo, hi, alpha, nm in [("lo95", "hi95", 0.12, "95% interval"), ("lo80", "hi80", 0.22, "80% interval")]:
+        fig.add_scatter(x=fut.week, y=fut[hi], mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip")
+        fig.add_scatter(x=fut.week, y=fut[lo], mode="lines", line=dict(width=0), fill="tonexty",
+                        fillcolor=f"rgba(244,114,48,{alpha})", name=nm, hoverinfo="skip")
+    fig.add_scatter(x=fx, y=fy, mode="lines+markers", name="Forecast",
+                    line=dict(color=ORANGE, width=2, dash="dash"), marker=dict(size=8),
+                    hovertemplate="Week %{x}<br>Forecast %{y:,.0f}<extra></extra>")
+    fig.update_layout(title="Weekly night orders, all cities: actual and forecast")
+    fig.update_xaxes(dtick=1, tickprefix="Wk ")
+    fig.update_yaxes(title_text="Night orders / week", range=[3000, 4100])
+    st.plotly_chart(style(fig, 360), width="stretch")
+    tot = fut.forecast.sum()
+    c = st.columns(3)
+    card(c[0], "Next 4 weeks", f"{tot:,.0f}", f"night orders · ~{tot / 4:,.0f}/week, ~{tot / 28:,.0f}/night")
+    card(c[1], "Trend", "Flat", "the novelty lift has faded; plan no growth")
+    card(c[2], "Per store-night (forecast)", "BLR 42 · MUM 38",
+         "GUR 22 · HYD 21 · break-even ~37 with the Rs 25 fee")
+    with st.expander("Full method, backtest and city split"):
+        st.markdown((OUTPUTS / "bonus.md").read_text())
+
+# ------------------------------------------------------------------ bonus: ask the data
 with tabs[6]:
+    st.markdown("Ask a question in plain English. It is turned into **one read-only SQL query** "
+                "(shown below every answer) and run on the same cleaned order table as the dashboard. "
+                "Rule-based, so no AI service and no data leaves the app. Definitions match the 12 answers.")
+    examples = ["Which city loses the most money at night?", "Margin per order night vs day",
+                "Night orders by week since launch", "Margin per order by experiment group at night",
+                "Which store has the worst night margin?", "Refund rate night vs day",
+                "On-time % night vs day", "Which hour has the most orders?"]
+    ex = st.pills("Try one", examples, key="ask_example")
+    with st.form("ask_form", clear_on_submit=False):
+        q = st.text_input("Your question", value=ex or "",
+                          placeholder="e.g. AOV by city at night in weeks 9-16")
+        go_btn = st.form_submit_button("Ask", type="primary")
+    question = q.strip() if go_btn else (ex or "")
+    if question:
+        res = ask_data.ask(ask_con(), question)
+        with st.chat_message("user"):
+            st.write(question)
+        with st.chat_message("assistant"):
+            st.caption("How I read it: " + res["explanation"])
+            if "error" in res:
+                st.error(res["error"])
+            else:
+                r = res["df"]
+                st.markdown(ask_data.summarise(r))
+                st.dataframe(r, hide_index=True, width="stretch")
+                num = [cc for cc in r.columns[1:] if pd.api.types.is_numeric_dtype(r[cc])]
+                if 1 < len(r) <= 40 and num:
+                    y = num[0]
+                    colors = [RED if v < 0 else BLUE for v in r[y]]
+                    fig = go.Figure(go.Bar(x=r.iloc[:, 0].astype(str), y=r[y], marker_color=colors,
+                                           hovertemplate="%{x}<br>%{y:,.2f}<extra></extra>"))
+                    fig.update_layout(title=ask_data.label(y), showlegend=False)
+                    fig.add_hline(y=0, line_color=AXIS)
+                    st.plotly_chart(style(fig, 300), width="stretch")
+            st.code(res["sql"], language="sql")
+
+    with st.expander("Write your own SQL (SELECT only, sandboxed)"):
+        st.markdown("Tables and columns:")
+        st.code(ask_data.SCHEMA.strip(), language="text")
+        own = st.text_area("SQL", value="SELECT city, ROUND(AVG(contribution_margin), 2) AS night_margin\n"
+                                        "FROM orders WHERE is_night GROUP BY city ORDER BY night_margin",
+                           height=110)
+        if st.button("Run SQL"):
+            try:
+                st.dataframe(ask_data.run_sql(ask_con(), own), hide_index=True, width="stretch")
+            except Exception as e:
+                st.error(str(e))
+        st.caption(f"Safety: in-memory copy of the tables, file and network access disabled, settings locked, "
+                   f"one SELECT only, max {ask_data.MAX_ROWS} rows, {ask_data.TIMEOUT_S}-second timeout.")
+
+# ------------------------------------------------------------------ 12 answers + DQ
+with tabs[7]:
+    st.markdown((OUTPUTS / "answers.md").read_text(), unsafe_allow_html=True)
+with tabs[8]:
     st.markdown((OUTPUTS / "data_quality.md").read_text())

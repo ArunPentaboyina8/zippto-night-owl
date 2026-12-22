@@ -50,3 +50,28 @@ independent query before it went into the report.
 - The first regression-adjusted model crashed: the code had named the control-group DataFrame `C`,
   which hides patsy's `C()` categorical function inside the formula. It failed loudly rather than
   giving a wrong number. Fixed by renaming the variables to `trt` / `ctl`.
+
+## 2026-12-22: bonus analyses and "ask the data"
+
+### Where AI helped
+- Drafted the halo analysis (user-week panel, difference-in-differences with SEs clustered by user,
+  and a Wald ratio from the randomised fee) and three forecasting models with a backtest.
+- Drafted the question parser and the SQL sandbox for the "ask the data" tab.
+
+### How I checked it
+- Forecast: the chosen model is judged on a 2-week holdout and on rolling one-week-ahead forecasts
+  (1.5% error), against a naive "last week" model. It ties with naive on rolling error, so the write-up
+  says so instead of claiming it is the most accurate.
+- Halo: the first draft of the write-up said night users "order slightly more during the day". The
+  numbers say the opposite (DiD -1.5%, p = 0.09), so the text was corrected to "no halo, slight dip".
+- Ask the data: questions that mirror the 12 answers return the same numbers (night/day AOV
+  475.08 / 575.30, on-time 80.31 / 66.58, margin -21.52 / 97.17, refund rate 2.72 / 1.81, Hyderabad
+  worst at -52.14). The first version of the parser compared night with day over all 16 weeks and
+  counted refunds per order, which gave different day numbers (e.g. refund rate 4.62% night). It now
+  uses the same definitions as the answers: since launch and refunded GMV as % of GMV.
+- Sandbox: DROP, multi-statement, COPY, SET, read_csv, file paths and getenv are all rejected;
+  a three-way cross join is stopped by the 10-second timeout. Automated in `tests/test_app.py`.
+
+### A design decision
+- The chat is deliberately rule-based: no LLM API and no key, so no data leaves the app, every answer
+  is reproducible, and the SQL is always shown so a reviewer can check it.
