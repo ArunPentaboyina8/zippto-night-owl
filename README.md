@@ -19,6 +19,8 @@ India AI Open, Round 2, Data Analyst (Gen AI) build.
 | `tests/test_app.py` | Streamlit smoke test of every tab, filters, the ask-the-data chat and its SQL sandbox (run from `tests/`) |
 | `tests/eval_chat.py` | Accuracy check of the chat: 10 official questions vs the verified answers, plus a follow-up and a prompt-injection test. Writes `outputs/chat_eval.md` |
 | `tests/verify_answers.py` | Independent pandas re-computation of all 12 answers + sensitivity to alternative definitions |
+| `src/build_report.py` | Builds the written report from the same tables and outputs (no typed-in numbers): `report/Zippto_Night_Owl_Report.pdf` and `report/report.html` |
+| `report/` | The report: [Zippto_Night_Owl_Report.pdf](report/Zippto_Night_Owl_Report.pdf) |
 | `docs/ai_log.md` | Where AI helped, how it was checked, where it was wrong |
 
 ## Run
@@ -28,6 +30,7 @@ pip install -r requirements.txt
 python src/run_pipeline.py
 python src/experiment.py
 python src/bonus.py
+python src/build_report.py             # report/Zippto_Night_Owl_Report.pdf (needs Google Chrome for the PDF)
 streamlit run app/streamlit_app.py     # dashboard at http://localhost:8501
 ```
 

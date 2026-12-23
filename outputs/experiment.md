@@ -69,7 +69,7 @@ Trend test (user-week panel, treat x week, SE clustered by user): the treatment 
 - Incremental night orders: **2,038** (vs control rate).
 - Delivery fees waived: **Rs 393,850** (Rs 25 x 15,754 night orders).
 - Change in total margin before store cost: **Rs -157,497** (Rs -7.47 per user, 95% CI -13.77 to -1.16).
-- Lift in weeks 15-16 only: [7.5, -0.0] %.
+- Lift in weeks 15-16 only: +7.5%, -0.0%.
 
 
 ## 5. Spillover check: night on-time % by group and week

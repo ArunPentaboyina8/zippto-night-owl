@@ -1,0 +1,2869 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Zippto Night Owl: are late-night orders making or losing money?</title>
+<style>
+@page { size: A4; margin: 15mm 14mm 16mm 14mm;
+  @bottom-left { content: "Zippto Night Owl · India AI Open Round 2"; font: 7.5pt Helvetica, Arial, sans-serif; color: #888; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt Helvetica, Arial, sans-serif; color: #888; } }
+* { box-sizing: border-box; }
+body { font: 9.6pt/1.45 Helvetica, Arial, sans-serif; color: #191919; max-width: 190mm; margin: 0 auto; }
+h1 { font-size: 30pt; margin: 4mm 0 0; letter-spacing: -0.5px; }
+h2 { font-size: 15pt; margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid #257de0; break-before: page; }
+h2.nobreak { break-before: auto; margin-top: 6mm; }
+.q { break-inside: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 2mm; break-after: avoid; }
+p, li { margin: 0 0 2mm; }
+a { color: #257de0; text-decoration: none; word-break: break-all; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 8.2pt; }
+th { background: #f3f5f8; text-align: left; font-weight: 600; border-bottom: 1.5px solid #c2c2c2; padding: 1.6mm 1.8mm; vertical-align: bottom; }
+td { border-bottom: 1px solid #e7e7e7; padding: 1.4mm 1.8mm; vertical-align: top; }
+tr { break-inside: avoid; }
+table { break-inside: avoid; }
+.long table { break-inside: auto; }
+td[style*="right"], th[style*="right"] { white-space: nowrap; }
+th[style*="right"] { white-space: normal; }
+.answers td:nth-child(1) { width: 8mm; font-weight: 600; }
+.answers td:nth-child(2) { width: 34mm; }
+.answers td:nth-child(3) { width: 40mm; }
+code { font: 8pt Menlo, Consolas, monospace; background: #f3f5f8; padding: 0 1mm; border-radius: 2px; }
+pre { background: #f6f7f9; border: 1px solid #e7e7e7; border-radius: 3px; padding: 2.5mm 3mm; font-size: 7.4pt; line-height: 1.35; white-space: pre-wrap; break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: 7.4pt; }
+figure { margin: 2mm 0 4mm; break-inside: avoid; text-align: center; }
+figure svg { width: 100%; height: auto; }
+.cover .kicker { color: #666; font-size: 9pt; letter-spacing: 0.4px; text-transform: uppercase; margin-top: 2mm; }
+.cover .sub { font-size: 14pt; color: #444; margin: 1mm 0 6mm; }
+.answer { background: #eef5fd; border-left: 4px solid #257de0; padding: 4mm 5mm; border-radius: 3px; font-size: 10.5pt; margin-bottom: 6mm; }
+.answer ul { margin: 2mm 0 0; padding-left: 5mm; }
+table.links td:first-child { width: 32mm; color: #666; }
+p.toc { color: #444; font-size: 8.8pt; }
+</style></head><body>
+<div class="cover">
+<p class="kicker">India AI Open · Round 2 · Data Analyst (Gen AI) · Build</p>
+<h1>Zippto Night Owl</h1>
+<p class="sub">Are late-night orders making or losing money?</p>
+<div class="answer">
+<p><b>Answer: night orders lose money.</b> Since launch, each night order loses <b>Rs 21.52</b> while each day order earns <b>Rs 97.17</b>.
+Before the fixed night store cost a night order earns Rs 48.71, so the loss comes from too few orders per store-night to cover Rs 2,300, made worse by free delivery.</p>
+<ul>
+<li><b>Where:</b> Hyderabad (-Rs 52.14) and Gurugram (-Rs 50.65) lose the most; Bengaluru and Mumbai are close to break-even.</li>
+<li><b>Free delivery:</b> +14.9% night orders per user on average, but the lift fell from +37% in week 1 to 0% by week 8 (a novelty effect), and it cut margin per night order by Rs 24.73.</li>
+<li><b>Demand:</b> flat at about 3,471 night orders a week for the next 4 weeks, and night users do not order more in the day.</li>
+</ul>
+</div>
+<table class="links">
+<tr><td>Live dashboard</td><td><a href="https://zippto-night-owl-jrzayb25tb2zbcnwxeaedg.streamlit.app/">https://zippto-night-owl-jrzayb25tb2zbcnwxeaedg.streamlit.app/</a></td></tr>
+<tr><td>Code, SQL, tests</td><td><a href="https://github.com/ArunPentaboyina8/zippto-night-owl">https://github.com/ArunPentaboyina8/zippto-night-owl</a></td></tr>
+<tr><td>Data</td><td>Zippto Night Owl v1.1: 340,249 raw order rows, 3 Aug to 22 Nov 2026 (16 weeks). Night delivery launched 28 Sep (week 9).</td></tr>
+</table>
+<p class="toc"><b>Contents:</b> 1 Definitions · 2 Data quality (M1) · 3 Unit economics (M2) · 4 The 12 questions (M3) · 5 Experiment readout (M4) · 6 Bonus · Appendix A: the 12 queries · Appendix B: how to reproduce</p>
+</div>
+
+<h2 class="nobreak">1. Definitions used everywhere</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Term</th>
+<th style="text-align: left;">Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Night / day</td>
+<td style="text-align: left;">Night = order placed 00:00 to 03:59 <strong>IST</strong>. Everything else is day.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Since launch</td>
+<td style="text-align: left;">Placed on or after 28 Sep 2026 00:00 IST (weeks 9-16, 56 nights).</td>
+</tr>
+<tr>
+<td style="text-align: left;">Order</td>
+<td style="text-align: left;">A row with status DELIVERED, after cleaning. Cancelled orders and refund rows are not orders.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Week</td>
+<td style="text-align: left;">Week 1 starts Monday 3 Aug 2026.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Net revenue</td>
+<td style="text-align: left;">22% x (GMV - discount) + delivery fee (cost_sheet.json).</td>
+</tr>
+<tr>
+<td style="text-align: left;">Contribution margin (CM)</td>
+<td style="text-align: left;">Net revenue - rider cost (by hour, cost_rider_by_hour.csv) - Rs 7 packaging - night store cost.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Night store cost</td>
+<td style="text-align: left;">Rs 2,300 per night-enabled store per night since launch: 896 store-nights = Rs 2,060,800. Each store-night's cost is spread over that store-night's orders. The store-nights come from a calendar, not from the orders, so a night with no orders would still be counted (there were none).</td>
+</tr>
+<tr>
+<td style="text-align: left;">Refunds</td>
+<td style="text-align: left;">Kept apart from orders and linked back by order_id; counted at the original order's time and city.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Experiment</td>
+<td style="text-align: left;">42,000 customers randomly assigned to free_delivery (night fee Rs 0) or control (Rs 25). The day fee is Rs 15 for everyone.</td>
+</tr>
+</tbody>
+</table>
+<h2>2. Data quality (M1)</h2>
+<p>Six issues, found by profiling every column and checking the order file against the store, rider, customer and cost tables. Each fix is in <code>sql/01_clean.sql</code>; the counts come from <code>sql/02_data_quality.sql</code>.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">#</th>
+<th style="text-align: left;">Issue</th>
+<th style="text-align: right;">Rows affected</th>
+<th style="text-align: left;">Fix</th>
+<th style="text-align: right;">Rows before → after</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">Duplicate order rows</td>
+<td style="text-align: right;">3,702</td>
+<td style="text-align: left;">Normalise timestamps + city first, then keep 1 row per order_id (first raw row).</td>
+<td style="text-align: right;">340,249 → 336,547</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">City spellings</td>
+<td style="text-align: right;">102,359</td>
+<td style="text-align: left;">lower(trim()) + alias map to Mumbai / Bengaluru / Gurugram / Hyderabad. Verified against stores.csv city: 0 mismatches.</td>
+<td style="text-align: right;">340,249 → 340,249</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">UTC and IST timestamps mixed</td>
+<td style="text-align: right;">102,224</td>
+<td style="text-align: left;">Add 5h30m to UTC rows. Without this fix, 17710 rows land in the wrong night/day bucket.</td>
+<td style="text-align: right;">340,249 → 340,249</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">Test orders</td>
+<td style="text-align: right;">900</td>
+<td style="text-align: left;">Removed.</td>
+<td style="text-align: right;">336,547 → 335,647</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">Refunds as negative rows</td>
+<td style="text-align: right;">10,005</td>
+<td style="text-align: left;">Moved to a refunds table, linked to the original order by order_id; refund amount attributed to the original order's time/city.</td>
+<td style="text-align: right;">335,647 → 325,642</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">Cancelled orders</td>
+<td style="text-align: right;">8,661</td>
+<td style="text-align: left;">Kept in orders_clean for cancellation analysis; excluded from all delivered-order metrics.</td>
+<td style="text-align: right;">325,642 → 316,981</td>
+</tr>
+</tbody>
+</table>
+<figure><svg xmlns:xlink="http://www.w3.org/1999/xlink" width="552.205938pt" height="165.147297pt" viewBox="0 0 552.205938 165.147297" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-23T11:05:23.878048</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 165.147297 
+L 552.205938 165.147297 
+L 552.205938 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 143.245938 142.668 
+L 545.005938 142.668 
+L 545.005938 20.7 
+L 143.245938 20.7 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 143.245938 142.668 
+L 143.245938 20.7 
+" clip-path="url(#p1d1b9e7d05)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_2">
+      <defs>
+       <path id="me547501347" d="M 0 0 
+L 0 3.5 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#me547501347" x="143.245938" y="142.668" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="143.245938" y="156.418" transform="rotate(-0 143.245938 156.418)">300k</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_3">
+      <path d="M 214.988795 142.668 
+L 214.988795 20.7 
+" clip-path="url(#p1d1b9e7d05)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#me547501347" x="214.988795" y="142.668" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="214.988795" y="156.418" transform="rotate(-0 214.988795 156.418)">310k</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_5">
+      <path d="M 286.731652 142.668 
+L 286.731652 20.7 
+" clip-path="url(#p1d1b9e7d05)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#me547501347" x="286.731652" y="142.668" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="286.731652" y="156.418" transform="rotate(-0 286.731652 156.418)">320k</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_7">
+      <path d="M 358.474509 142.668 
+L 358.474509 20.7 
+" clip-path="url(#p1d1b9e7d05)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_8">
+      <g>
+       <use xlink:href="#me547501347" x="358.474509" y="142.668" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="358.474509" y="156.418" transform="rotate(-0 358.474509 156.418)">330k</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_9">
+      <path d="M 430.217366 142.668 
+L 430.217366 20.7 
+" clip-path="url(#p1d1b9e7d05)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#me547501347" x="430.217366" y="142.668" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="430.217366" y="156.418" transform="rotate(-0 430.217366 156.418)">340k</text>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_11">
+      <path d="M 501.960223 142.668 
+L 501.960223 20.7 
+" clip-path="url(#p1d1b9e7d05)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_12">
+      <g>
+       <use xlink:href="#me547501347" x="501.960223" y="142.668" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="501.960223" y="156.418" transform="rotate(-0 501.960223 156.418)">350k</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_13">
+      <defs>
+       <path id="m30fb8ff1d0" d="M 0 0 
+L -3.5 0 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m30fb8ff1d0" x="143.245938" y="33.684" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="136.245938" y="37.059" transform="rotate(-0 136.245938 37.059)">Raw rows</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_14">
+      <g>
+       <use xlink:href="#m30fb8ff1d0" x="143.245938" y="57.684" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="136.245938" y="61.059" transform="rotate(-0 136.245938 61.059)">After removing duplicates</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_15">
+      <g>
+       <use xlink:href="#m30fb8ff1d0" x="143.245938" y="81.684" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="136.245938" y="85.059" transform="rotate(-0 136.245938 85.059)">After removing test orders</text>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_16">
+      <g>
+       <use xlink:href="#m30fb8ff1d0" x="143.245938" y="105.684" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="136.245938" y="109.059" transform="rotate(-0 136.245938 109.059)">After moving refunds out</text>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_17">
+      <g>
+       <use xlink:href="#m30fb8ff1d0" x="143.245938" y="129.684" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="136.245938" y="133.059" transform="rotate(-0 136.245938 133.059)">Delivered orders (analysis base)</text>
+     </g>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M -2009.039777 41.124 
+L 432.003763 41.124 
+L 432.003763 26.244 
+L -2009.039777 26.244 
+z
+" clip-path="url(#p1d1b9e7d05)" style="fill: #e7e7e7"/>
+   </g>
+   <g id="patch_4">
+    <path d="M -2009.039777 65.124 
+L 405.444558 65.124 
+L 405.444558 50.244 
+L -2009.039777 50.244 
+z
+" clip-path="url(#p1d1b9e7d05)" style="fill: #e7e7e7"/>
+   </g>
+   <g id="patch_5">
+    <path d="M -2009.039777 89.124 
+L 398.9877 89.124 
+L 398.9877 74.244 
+L -2009.039777 74.244 
+z
+" clip-path="url(#p1d1b9e7d05)" style="fill: #e7e7e7"/>
+   </g>
+   <g id="patch_6">
+    <path d="M -2009.039777 113.124 
+L 327.208972 113.124 
+L 327.208972 98.244 
+L -2009.039777 98.244 
+z
+" clip-path="url(#p1d1b9e7d05)" style="fill: #e7e7e7"/>
+   </g>
+   <g id="patch_7">
+    <path d="M -2009.039777 137.124 
+L 265.072483 137.124 
+L 265.072483 122.244 
+L -2009.039777 122.244 
+z
+" clip-path="url(#p1d1b9e7d05)" style="fill: #257de0"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 143.245938 142.668 
+L 143.245938 20.7 
+" style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 143.245938 142.668 
+L 545.005938 142.668 
+" style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start; fill: #191919" x="434.873478" y="36.149332" transform="rotate(-0 434.873478 36.149332)">340,249</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start; fill: #191919" x="408.314272" y="60.004234" transform="rotate(-0 408.314272 60.004234)">336,547   (-3,702)</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start; fill: #191919" x="401.857415" y="84.004234" transform="rotate(-0 401.857415 84.004234)">335,647   (-900)</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start; fill: #191919" x="330.078686" y="108.004234" transform="rotate(-0 330.078686 108.004234)">325,642   (-10,005)</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start; fill: #191919" x="267.942198" y="132.004234" transform="rotate(-0 267.942198 132.004234)">316,981   (-8,661)</text>
+   </g>
+   <g id="text_17">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="143.245938" y="14.7" transform="rotate(-0 143.245938 14.7)">From raw rows to the analysis base (x-axis starts at 300k)</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p1d1b9e7d05">
+   <rect x="143.245938" y="20.7" width="401.76" height="121.968"/>
+  </clipPath>
+ </defs>
+</svg>
+</figure>
+<p><strong>Why the order of the fixes matters</strong></p>
+<ul>
+<li><strong>Normalise before de-duplicating.</strong> Of the 3,702 duplicate rows, only 1,133 are exact copies. The rest are the same order written once in UTC and once in IST, or with two city spellings, so <code>SELECT DISTINCT</code> would have missed 69% of them.</li>
+<li><strong>UTC matters for a midnight window.</strong> A UTC time is 5 h 30 min behind IST, so an order at 02:00 IST is stored as 20:30 the previous evening. Without the fix, 17,710 rows land in the wrong night/day bucket, and 3,483 "night orders" would appear before night delivery even existed.</li>
+<li><strong>Refunds are not orders.</strong> They are negative rows stamped at refund time. Leaving them in would cut the order count and the AOV, and would put some night refunds in the day.</li>
+</ul>
+<p><strong>Judgement calls</strong> (each could move a number, so the answer table shows the alternative): test orders needed all four signs to agree (is_test flag, QA customer, id starting with T, GMV Rs 1), and they did on all 900; for duplicates the first raw row is kept (after normalising, the copies are identical, so the choice does not matter); cancelled orders stay in the clean table for cancellation analysis but are left out of every delivered-order metric.</p>
+<p><strong>Validation checks:</strong> 18 of 18 checks that should be 0 are 0. They include: no unmapped city, order city = store city, no night orders before launch or from non-night stores, every refund matches a delivered order and none is larger than its order, every promo discount and delivery fee follows the published rule, and no order is placed before the customer signed up.</p>
+<h2>3. Unit economics (M2)</h2>
+<p><strong>Are night orders margin-positive? No.</strong> Since launch the average night order makes <strong>-Rs 21.52</strong> and the average day order <strong>Rs 97.17</strong>. Over the 8 weeks the night band lost Rs 631,513 while every other band made money.</p>
+<h3>How margin is computed, per order</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Rs per order, since launch</th>
+<th style="text-align: right;">Night (29,343 orders)</th>
+<th style="text-align: right;">Day (144,383 orders)</th>
+<th style="text-align: right;">Night - day</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">GMV (basket value)</td>
+<td style="text-align: right;">475.08</td>
+<td style="text-align: right;">575.30</td>
+<td style="text-align: right;">-100.22</td>
+</tr>
+<tr>
+<td style="text-align: left;">Discount</td>
+<td style="text-align: right;">-10.84</td>
+<td style="text-align: right;">-11.73</td>
+<td style="text-align: right;">-0.89</td>
+</tr>
+<tr>
+<td style="text-align: left;">Goods margin = 22% x (GMV - discount)</td>
+<td style="text-align: right;">102.13</td>
+<td style="text-align: right;">123.99</td>
+<td style="text-align: right;">-21.85</td>
+</tr>
+<tr>
+<td style="text-align: left;">Delivery fee</td>
+<td style="text-align: right;">+11.58</td>
+<td style="text-align: right;">+15.00</td>
+<td style="text-align: right;">-3.42</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Net revenue</strong></td>
+<td style="text-align: right;"><strong>Rs 113.71</strong></td>
+<td style="text-align: right;"><strong>Rs 138.99</strong></td>
+<td style="text-align: right;"><strong>-25.28</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Rider cost</td>
+<td style="text-align: right;">-58.00</td>
+<td style="text-align: right;">-34.81</td>
+<td style="text-align: right;">+23.19</td>
+</tr>
+<tr>
+<td style="text-align: left;">Packaging</td>
+<td style="text-align: right;">-7.00</td>
+<td style="text-align: right;">-7.00</td>
+<td style="text-align: right;">+0.00</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Margin before store cost</strong></td>
+<td style="text-align: right;"><strong>Rs 48.71</strong></td>
+<td style="text-align: right;"><strong>Rs 97.17</strong></td>
+<td style="text-align: right;"><strong>-48.46</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Night store cost</td>
+<td style="text-align: right;">-70.23</td>
+<td style="text-align: right;">0.00</td>
+<td style="text-align: right;">+70.23</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Contribution margin</strong></td>
+<td style="text-align: right;"><strong>-Rs 21.52</strong></td>
+<td style="text-align: right;"><strong>Rs 97.17</strong></td>
+<td style="text-align: right;"><strong>-118.70</strong></td>
+</tr>
+</tbody>
+</table>
+<figure><svg xmlns:xlink="http://www.w3.org/1999/xlink" width="451.1675pt" height="194.923062pt" viewBox="0 0 451.1675 194.923062" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-23T11:05:23.784869</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 194.923062 
+L 451.1675 194.923062 
+L 451.1675 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 42.2075 164.844 
+L 443.9675 164.844 
+L 443.9675 20.7 
+L 42.2075 20.7 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="meeb255acf2" d="M 0 0 
+L 0 3.5 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#meeb255acf2" x="80.035552" y="164.844" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; fill: #666666" transform="translate(54.914302 177.963141)">Goods margin</text>
+      <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; fill: #666666" transform="translate(38.686177 185.971422)">22% of (GMV-discount)</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#meeb255acf2" x="145.256331" y="164.844" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="145.256331" y="177.844" transform="rotate(-0 145.256331 177.844)">Delivery fee</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_3">
+      <g>
+       <use xlink:href="#meeb255acf2" x="210.47711" y="164.844" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="210.47711" y="177.844" transform="rotate(-0 210.47711 177.844)">Rider</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#meeb255acf2" x="275.69789" y="164.844" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="275.69789" y="177.844" transform="rotate(-0 275.69789 177.844)">Packaging</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_5">
+      <g>
+       <use xlink:href="#meeb255acf2" x="340.918669" y="164.844" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="340.918669" y="177.844" transform="rotate(-0 340.918669 177.844)">Night store</text>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#meeb255acf2" x="406.139448" y="164.844" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; fill: #666666" transform="translate(384.572573 177.963141)">Contribution</text>
+      <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; fill: #666666" transform="translate(393.913823 185.560797)">margin</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_7">
+      <path d="M 42.2075 152.619451 
+L 443.9675 152.619451 
+" clip-path="url(#p0b09a71933)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_8">
+      <defs>
+       <path id="m6d001c8f37" d="M 0 0 
+L -3.5 0 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m6d001c8f37" x="42.2075" y="152.619451" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.2075" y="155.994451" transform="rotate(-0 35.2075 155.994451)">−25</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_9">
+      <path d="M 42.2075 131.574246 
+L 443.9675 131.574246 
+" clip-path="url(#p0b09a71933)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#m6d001c8f37" x="42.2075" y="131.574246" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.2075" y="134.949246" transform="rotate(-0 35.2075 134.949246)">0</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_11">
+      <path d="M 42.2075 110.52904 
+L 443.9675 110.52904 
+" clip-path="url(#p0b09a71933)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_12">
+      <g>
+       <use xlink:href="#m6d001c8f37" x="42.2075" y="110.52904" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.2075" y="113.90404" transform="rotate(-0 35.2075 113.90404)">25</text>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_13">
+      <path d="M 42.2075 89.483835 
+L 443.9675 89.483835 
+" clip-path="url(#p0b09a71933)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_14">
+      <g>
+       <use xlink:href="#m6d001c8f37" x="42.2075" y="89.483835" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.2075" y="92.858835" transform="rotate(-0 35.2075 92.858835)">50</text>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_15">
+      <path d="M 42.2075 68.438629 
+L 443.9675 68.438629 
+" clip-path="url(#p0b09a71933)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_16">
+      <g>
+       <use xlink:href="#m6d001c8f37" x="42.2075" y="68.438629" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.2075" y="71.813629" transform="rotate(-0 35.2075 71.813629)">75</text>
+     </g>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_17">
+      <path d="M 42.2075 47.393424 
+L 443.9675 47.393424 
+" clip-path="url(#p0b09a71933)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_18">
+      <g>
+       <use xlink:href="#m6d001c8f37" x="42.2075" y="47.393424" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_12">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.2075" y="50.768424" transform="rotate(-0 35.2075 50.768424)">100</text>
+     </g>
+    </g>
+    <g id="ytick_7">
+     <g id="line2d_19">
+      <path d="M 42.2075 26.348219 
+L 443.9675 26.348219 
+" clip-path="url(#p0b09a71933)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_20">
+      <g>
+       <use xlink:href="#m6d001c8f37" x="42.2075" y="26.348219" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_13">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.2075" y="29.723219" transform="rotate(-0 35.2075 29.723219)">125</text>
+     </g>
+    </g>
+    <g id="text_14">
+     <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="13.95" y="92.772" transform="rotate(-90 13.95 92.772)">Rs per night order</text>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 60.469318 131.574246 
+L 99.601786 131.574246 
+L 99.601786 45.598767 
+L 60.469318 45.598767 
+z
+" clip-path="url(#p0b09a71933)" style="fill: #257de0"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 125.690097 45.598767 
+L 164.822565 45.598767 
+L 164.822565 35.852548 
+L 125.690097 35.852548 
+z
+" clip-path="url(#p0b09a71933)" style="fill: #257de0"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 190.910877 35.852548 
+L 230.043344 35.852548 
+L 230.043344 84.677424 
+L 190.910877 84.677424 
+z
+" clip-path="url(#p0b09a71933)" style="fill: #dc3c3d"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 256.131656 84.677424 
+L 295.264123 84.677424 
+L 295.264123 90.570082 
+L 256.131656 90.570082 
+z
+" clip-path="url(#p0b09a71933)" style="fill: #dc3c3d"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 321.352435 90.570082 
+L 360.484903 90.570082 
+L 360.484903 149.691452 
+L 321.352435 149.691452 
+z
+" clip-path="url(#p0b09a71933)" style="fill: #dc3c3d"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 386.573214 131.574246 
+L 425.705682 131.574246 
+L 425.705682 149.691452 
+L 386.573214 149.691452 
+z
+" clip-path="url(#p0b09a71933)" style="fill: #dc3c3d"/>
+   </g>
+   <g id="line2d_21">
+    <path d="M 42.2075 131.574246 
+L 443.9675 131.574246 
+" clip-path="url(#p0b09a71933)" style="fill: none; stroke: #666666; stroke-width: 0.8; stroke-linecap: square"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 42.2075 164.844 
+L 42.2075 20.7 
+" style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 42.2075 164.844 
+L 443.9675 164.844 
+" style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="80.035552" y="42.470814" transform="rotate(-0 80.035552 42.470814)">+102.13</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="145.256331" y="32.724595" transform="rotate(-0 145.256331 32.724595)">+11.58</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="210.47711" y="32.724595" transform="rotate(-0 210.47711 32.724595)">-58.00</text>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="275.69789" y="81.549472" transform="rotate(-0 275.69789 81.549472)">-7.00</text>
+   </g>
+   <g id="text_19">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="340.918669" y="87.442129" transform="rotate(-0 340.918669 87.442129)">-70.23</text>
+   </g>
+   <g id="text_20">
+    <text style="font-weight: 700; font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle" x="406.139448" y="157.750069" transform="rotate(-0 406.139448 157.750069)">-Rs 21.52</text>
+   </g>
+   <g id="text_21">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="42.2075" y="14.7" transform="rotate(-0 42.2075 14.7)">How one night order goes from revenue to a loss (since launch, average)</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p0b09a71933">
+   <rect x="42.2075" y="20.7" width="401.76" height="144.144"/>
+  </clipPath>
+ </defs>
+</svg>
+</figure>
+<p>Three things push night below day: the basket is Rs 100.22 smaller, the rider costs Rs 23.19 more, and the Rs 2,300 store cost adds Rs 70.23 per order. Half the experiment pays no delivery fee, so the average night fee is only Rs 11.58. <strong>Before the store cost a night order earns Rs 48.71</strong>, so each extra order helps; the problem is too few orders per store-night to cover the fixed cost.</p>
+<h3>By hour band</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Hour band</th>
+<th style="text-align: right;">Orders</th>
+<th style="text-align: right;">AOV</th>
+<th style="text-align: right;">Net revenue</th>
+<th style="text-align: right;">Rider</th>
+<th style="text-align: right;">Store cost</th>
+<th style="text-align: right;">CM / order</th>
+<th style="text-align: right;">Total CM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Night (00-04)</td>
+<td style="text-align: right;">29,343</td>
+<td style="text-align: right;">Rs 475.08</td>
+<td style="text-align: right;">Rs 113.71</td>
+<td style="text-align: right;">Rs 58.00</td>
+<td style="text-align: right;">Rs 70.23</td>
+<td style="text-align: right;"><strong>-Rs 21.52</strong></td>
+<td style="text-align: right;">-Rs 631,513</td>
+</tr>
+<tr>
+<td style="text-align: left;">Morning (04-12)</td>
+<td style="text-align: right;">30,545</td>
+<td style="text-align: right;">Rs 573.51</td>
+<td style="text-align: right;">Rs 138.61</td>
+<td style="text-align: right;">Rs 34.00</td>
+<td style="text-align: right;">Rs 0.00</td>
+<td style="text-align: right;"><strong>Rs 97.61</strong></td>
+<td style="text-align: right;">Rs 2,981,613</td>
+</tr>
+<tr>
+<td style="text-align: left;">Afternoon (12-17)</td>
+<td style="text-align: right;">39,435</td>
+<td style="text-align: right;">Rs 579.37</td>
+<td style="text-align: right;">Rs 139.88</td>
+<td style="text-align: right;">Rs 34.00</td>
+<td style="text-align: right;">Rs 0.00</td>
+<td style="text-align: right;"><strong>Rs 98.88</strong></td>
+<td style="text-align: right;">Rs 3,899,385</td>
+</tr>
+<tr>
+<td style="text-align: left;">Evening (17-22)</td>
+<td style="text-align: right;">59,747</td>
+<td style="text-align: right;">Rs 573.48</td>
+<td style="text-align: right;">Rs 138.58</td>
+<td style="text-align: right;">Rs 34.00</td>
+<td style="text-align: right;">Rs 0.00</td>
+<td style="text-align: right;"><strong>Rs 97.58</strong></td>
+<td style="text-align: right;">Rs 5,829,943</td>
+</tr>
+<tr>
+<td style="text-align: left;">Late evening (22-24)</td>
+<td style="text-align: right;">14,656</td>
+<td style="text-align: right;">Rs 575.48</td>
+<td style="text-align: right;">Rs 139.02</td>
+<td style="text-align: right;">Rs 42.00</td>
+<td style="text-align: right;">Rs 0.00</td>
+<td style="text-align: right;"><strong>Rs 90.02</strong></td>
+<td style="text-align: right;">Rs 1,319,373</td>
+</tr>
+</tbody>
+</table>
+<figure><svg xmlns:xlink="http://www.w3.org/1999/xlink" width="451.052187pt" height="171.15325pt" viewBox="0 0 451.052187 171.15325" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-23T11:05:23.823096</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 171.15325 
+L 451.052187 171.15325 
+L 451.052187 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 42.092188 148.212 
+L 443.852188 148.212 
+L 443.852188 20.7 
+L 42.092188 20.7 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="mc3fc5a9686" d="M 0 0 
+L 0 3.5 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#mc3fc5a9686" x="84.173769" y="148.212" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="84.173769" y="161.962" transform="rotate(-0 84.173769 161.962)">Night (00-04)</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#mc3fc5a9686" x="163.572978" y="148.212" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="163.572978" y="161.962" transform="rotate(-0 163.572978 161.962)">Morning (04-12)</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_3">
+      <g>
+       <use xlink:href="#mc3fc5a9686" x="242.972188" y="148.212" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="242.972188" y="161.962" transform="rotate(-0 242.972188 161.962)">Afternoon (12-17)</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#mc3fc5a9686" x="322.371397" y="148.212" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="322.371397" y="161.962" transform="rotate(-0 322.371397 161.962)">Evening (17-22)</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_5">
+      <g>
+       <use xlink:href="#mc3fc5a9686" x="401.770606" y="148.212" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="401.770606" y="161.962" transform="rotate(-0 401.770606 161.962)">Late evening (22-24)</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_6">
+      <path d="M 42.092188 133.846403 
+L 443.852188 133.846403 
+" clip-path="url(#p1681592c30)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_7">
+      <defs>
+       <path id="mcf06facee4" d="M 0 0 
+L -3.5 0 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#mcf06facee4" x="42.092188" y="133.846403" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.092188" y="137.221403" transform="rotate(-0 35.092188 137.221403)">−25</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_8">
+      <path d="M 42.092188 114.456256 
+L 443.852188 114.456256 
+" clip-path="url(#p1681592c30)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_9">
+      <g>
+       <use xlink:href="#mcf06facee4" x="42.092188" y="114.456256" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.092188" y="117.831256" transform="rotate(-0 35.092188 117.831256)">0</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_10">
+      <path d="M 42.092188 95.066109 
+L 443.852188 95.066109 
+" clip-path="url(#p1681592c30)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_11">
+      <g>
+       <use xlink:href="#mcf06facee4" x="42.092188" y="95.066109" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.092188" y="98.441109" transform="rotate(-0 35.092188 98.441109)">25</text>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_12">
+      <path d="M 42.092188 75.675962 
+L 443.852188 75.675962 
+" clip-path="url(#p1681592c30)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_13">
+      <g>
+       <use xlink:href="#mcf06facee4" x="42.092188" y="75.675962" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.092188" y="79.050962" transform="rotate(-0 35.092188 79.050962)">50</text>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_14">
+      <path d="M 42.092188 56.285815 
+L 443.852188 56.285815 
+" clip-path="url(#p1681592c30)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_15">
+      <g>
+       <use xlink:href="#mcf06facee4" x="42.092188" y="56.285815" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.092188" y="59.660815" transform="rotate(-0 35.092188 59.660815)">75</text>
+     </g>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_16">
+      <path d="M 42.092188 36.895669 
+L 443.852188 36.895669 
+" clip-path="url(#p1681592c30)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_17">
+      <g>
+       <use xlink:href="#mcf06facee4" x="42.092188" y="36.895669" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="35.092188" y="40.270669" transform="rotate(-0 35.092188 40.270669)">100</text>
+     </g>
+    </g>
+    <g id="text_12">
+     <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="13.95" y="84.456" transform="rotate(-90 13.95 84.456)">Rs per order</text>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 60.354006 114.456256 
+L 107.993531 114.456256 
+L 107.993531 131.148671 
+L 60.354006 131.148671 
+z
+" clip-path="url(#p1681592c30)" style="fill: #dc3c3d"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 139.753215 114.456256 
+L 187.392741 114.456256 
+L 187.392741 38.746424 
+L 139.753215 38.746424 
+z
+" clip-path="url(#p1681592c30)" style="fill: #257de0"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 219.152425 114.456256 
+L 266.79195 114.456256 
+L 266.79195 37.763329 
+L 219.152425 37.763329 
+z
+" clip-path="url(#p1681592c30)" style="fill: #257de0"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 298.551634 114.456256 
+L 346.19116 114.456256 
+L 346.19116 38.774827 
+L 298.551634 38.774827 
+z
+" clip-path="url(#p1681592c30)" style="fill: #257de0"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 377.950844 114.456256 
+L 425.590369 114.456256 
+L 425.590369 44.634131 
+L 377.950844 44.634131 
+z
+" clip-path="url(#p1681592c30)" style="fill: #257de0"/>
+   </g>
+   <g id="line2d_18">
+    <path d="M 42.092188 114.456256 
+L 443.852188 114.456256 
+" clip-path="url(#p1681592c30)" style="fill: none; stroke: #666666; stroke-width: 0.8; stroke-linecap: square"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 42.092188 148.212 
+L 42.092188 20.7 
+" style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 42.092188 148.212 
+L 443.852188 148.212 
+" style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #191919" x="84.173769" y="140.626094" transform="rotate(-0 84.173769 140.626094)">-Rs 21.52</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #191919" x="163.572978" y="34.199665" transform="rotate(-0 163.572978 34.199665)">Rs 97.61</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #191919" x="242.972188" y="33.21657" transform="rotate(-0 242.972188 33.21657)">Rs 98.88</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #191919" x="322.371397" y="34.228068" transform="rotate(-0 322.371397 34.228068)">Rs 97.58</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #191919" x="401.770606" y="40.087371" transform="rotate(-0 401.770606 40.087371)">Rs 90.02</text>
+   </g>
+   <g id="text_18">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="42.092188" y="14.7" transform="rotate(-0 42.092188 14.7)">Contribution margin per order by hour band, since launch</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p1681592c30">
+   <rect x="42.092188" y="20.7" width="401.76" height="127.512"/>
+  </clipPath>
+ </defs>
+</svg>
+</figure>
+<h3>By city (night orders, since launch)</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">City</th>
+<th style="text-align: right;">Night orders</th>
+<th style="text-align: right;">Net revenue</th>
+<th style="text-align: right;">Rider</th>
+<th style="text-align: right;">Store cost</th>
+<th style="text-align: right;">CM / order</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Bengaluru</td>
+<td style="text-align: right;">10,070</td>
+<td style="text-align: right;">Rs 114.39</td>
+<td style="text-align: right;">Rs 58.00</td>
+<td style="text-align: right;">Rs 51.16</td>
+<td style="text-align: right;"><strong>-Rs 1.77</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Mumbai</td>
+<td style="text-align: right;">8,973</td>
+<td style="text-align: right;">Rs 113.01</td>
+<td style="text-align: right;">Rs 58.00</td>
+<td style="text-align: right;">Rs 57.42</td>
+<td style="text-align: right;"><strong>-Rs 9.41</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Gurugram</td>
+<td style="text-align: right;">5,239</td>
+<td style="text-align: right;">Rs 112.68</td>
+<td style="text-align: right;">Rs 58.00</td>
+<td style="text-align: right;">Rs 98.34</td>
+<td style="text-align: right;"><strong>-Rs 50.65</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Hyderabad</td>
+<td style="text-align: right;">5,061</td>
+<td style="text-align: right;">Rs 114.65</td>
+<td style="text-align: right;">Rs 58.00</td>
+<td style="text-align: right;">Rs 101.80</td>
+<td style="text-align: right;"><strong>-Rs 52.14</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Every city loses money at night. Net revenue and rider cost are almost the same in each city, so the gap comes from the store cost per order, which depends on volume.</p>
+<h3>Break-even: orders a store needs each night</h3>
+<p>Break-even = Rs 2,300 / margin per order before store cost. "Rs 25 fee" uses the control group's margin at the same volume; that is reasonable because the free-delivery lift has faded to about 0 (section 5).</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">City</th>
+<th style="text-align: right;">Night stores</th>
+<th style="text-align: right;">Orders / store-night</th>
+<th style="text-align: right;">Pre-store margin today</th>
+<th style="text-align: right;">Break-even today</th>
+<th style="text-align: right;">Pre-store margin, Rs 25 fee</th>
+<th style="text-align: right;">Break-even, Rs 25 fee</th>
+<th style="text-align: right;">CM today</th>
+<th style="text-align: right;">CM, Rs 25 fee</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Bengaluru</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">45.0</td>
+<td style="text-align: right;">Rs 49.39</td>
+<td style="text-align: right;">47</td>
+<td style="text-align: right;">Rs 61.83</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">-Rs 1.77</td>
+<td style="text-align: right;">Rs 10.67</td>
+</tr>
+<tr>
+<td style="text-align: left;">Mumbai</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">40.1</td>
+<td style="text-align: right;">Rs 48.01</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">Rs 61.93</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">-Rs 9.41</td>
+<td style="text-align: right;">Rs 4.52</td>
+</tr>
+<tr>
+<td style="text-align: left;">Gurugram</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">23.4</td>
+<td style="text-align: right;">Rs 47.68</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">Rs 61.08</td>
+<td style="text-align: right;">38</td>
+<td style="text-align: right;">-Rs 50.65</td>
+<td style="text-align: right;">-Rs 37.26</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hyderabad</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">22.6</td>
+<td style="text-align: right;">Rs 49.65</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">Rs 63.28</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">-Rs 52.14</td>
+<td style="text-align: right;">-Rs 38.52</td>
+</tr>
+</tbody>
+</table>
+<figure><svg xmlns:xlink="http://www.w3.org/1999/xlink" width="496.83074pt" height="187.888547pt" viewBox="0 0 496.83074 187.888547" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-23T11:05:23.854455</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 187.888547 
+L 496.83074 187.888547 
+L 496.83074 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 58.225469 152.668 
+L 459.985469 152.668 
+L 459.985469 30.7 
+L 58.225469 30.7 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 58.225469 152.668 
+L 58.225469 30.7 
+" clip-path="url(#pd572aa2709)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_2">
+      <defs>
+       <path id="med7c7c3245" d="M 0 0 
+L 0 3.5 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#med7c7c3245" x="58.225469" y="152.668" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="58.225469" y="166.418" transform="rotate(-0 58.225469 166.418)">0</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_3">
+      <path d="M 132.15274 152.668 
+L 132.15274 30.7 
+" clip-path="url(#pd572aa2709)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#med7c7c3245" x="132.15274" y="152.668" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="132.15274" y="166.418" transform="rotate(-0 132.15274 166.418)">10</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_5">
+      <path d="M 206.080012 152.668 
+L 206.080012 30.7 
+" clip-path="url(#pd572aa2709)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#med7c7c3245" x="206.080012" y="152.668" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="206.080012" y="166.418" transform="rotate(-0 206.080012 166.418)">20</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_7">
+      <path d="M 280.007283 152.668 
+L 280.007283 30.7 
+" clip-path="url(#pd572aa2709)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_8">
+      <g>
+       <use xlink:href="#med7c7c3245" x="280.007283" y="152.668" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="280.007283" y="166.418" transform="rotate(-0 280.007283 166.418)">30</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_9">
+      <path d="M 353.934555 152.668 
+L 353.934555 30.7 
+" clip-path="url(#pd572aa2709)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#med7c7c3245" x="353.934555" y="152.668" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="353.934555" y="166.418" transform="rotate(-0 353.934555 166.418)">40</text>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_11">
+      <path d="M 427.861826 152.668 
+L 427.861826 30.7 
+" clip-path="url(#pd572aa2709)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_12">
+      <g>
+       <use xlink:href="#med7c7c3245" x="427.861826" y="152.668" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="427.861826" y="166.418" transform="rotate(-0 427.861826 166.418)">50</text>
+     </g>
+    </g>
+    <g id="text_7">
+     <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="259.105469" y="178.697297" transform="rotate(-0 259.105469 178.697297)">Night orders per store per night, since launch</text>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_13">
+      <defs>
+       <path id="mf499d35f3e" d="M 0 0 
+L -3.5 0 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#mf499d35f3e" x="58.225469" y="138.534704" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="51.225469" y="141.909704" transform="rotate(-0 51.225469 141.909704)">Hyderabad</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_14">
+      <g>
+       <use xlink:href="#mf499d35f3e" x="58.225469" y="107.300901" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="51.225469" y="110.675901" transform="rotate(-0 51.225469 110.675901)">Gurugram</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_15">
+      <g>
+       <use xlink:href="#mf499d35f3e" x="58.225469" y="76.067099" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="51.225469" y="79.442099" transform="rotate(-0 51.225469 79.442099)">Mumbai</text>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_16">
+      <g>
+       <use xlink:href="#mf499d35f3e" x="58.225469" y="44.833296" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="51.225469" y="48.208296" transform="rotate(-0 51.225469 48.208296)">Bengaluru</text>
+     </g>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 58.225469 147.124 
+L 225.254898 147.124 
+L 225.254898 129.945408 
+L 58.225469 129.945408 
+z
+" clip-path="url(#pd572aa2709)" style="fill: #dc3c3d"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 58.225469 115.890197 
+L 231.129476 115.890197 
+L 231.129476 98.711606 
+L 58.225469 98.711606 
+z
+" clip-path="url(#pd572aa2709)" style="fill: #dc3c3d"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 58.225469 84.656394 
+L 354.363597 84.656394 
+L 354.363597 67.477803 
+L 58.225469 67.477803 
+z
+" clip-path="url(#pd572aa2709)" style="fill: #257de0"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 58.225469 53.422592 
+L 390.568158 53.422592 
+L 390.568158 36.244 
+L 58.225469 36.244 
+z
+" clip-path="url(#pd572aa2709)" style="fill: #257de0"/>
+   </g>
+   <g id="line2d_17">
+    <path d="M 332.38454 152.668 
+L 332.38454 30.7 
+" clip-path="url(#pd572aa2709)" style="fill: none; stroke-dasharray: 3.7,1.6; stroke-dashoffset: 0; stroke: #191919"/>
+   </g>
+   <g id="line2d_18">
+    <path d="M 407.58199 152.668 
+L 407.58199 30.7 
+" clip-path="url(#pd572aa2709)" style="fill: none; stroke-dasharray: 1.2,1.98; stroke-dashoffset: 0; stroke: #666666; stroke-width: 1.2"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 58.225469 152.668 
+L 58.225469 30.7 
+" style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 58.225469 152.668 
+L 459.985469 152.668 
+" style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_12">
+    <text style="font-weight: 700; font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start; fill: #ffffff" x="64.13965" y="141.000036" transform="rotate(-0 64.13965 141.000036)">22.6</text>
+   </g>
+   <g id="text_13">
+    <text style="font-weight: 700; font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start; fill: #ffffff" x="64.13965" y="109.766233" transform="rotate(-0 64.13965 109.766233)">23.4</text>
+   </g>
+   <g id="text_14">
+    <text style="font-weight: 700; font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start; fill: #ffffff" x="64.13965" y="78.532431" transform="rotate(-0 64.13965 78.532431)">40.1</text>
+   </g>
+   <g id="text_15">
+    <text style="font-weight: 700; font-size: 8.5px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start; fill: #ffffff" x="64.13965" y="47.298628" transform="rotate(-0 64.13965 47.298628)">45.0</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end" x="332.38454" y="26.901265" transform="rotate(-0 332.38454 26.901265)">break-even with Rs 25 fee ~ 37 </text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start; fill: #666666" x="407.58199" y="26.54564" transform="rotate(-0 407.58199 26.54564)"> break-even today ~ 47</text>
+   </g>
+   <g id="text_18">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="58.225469" y="14.7" transform="rotate(-0 58.225469 14.7)">Orders per store-night vs the orders needed to cover Rs 2,300</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pd572aa2709">
+   <rect x="58.225469" y="30.7" width="401.76" height="121.968"/>
+  </clipPath>
+ </defs>
+</svg>
+</figure>
+<p>With the fee charged, Bengaluru and Mumbai clear the ~37-order bar and become margin-positive. Gurugram and Hyderabad have about half the volume they need, so no realistic fee fixes them.</p>
+<h3>Does the answer survive other assumptions?</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Assumption</th>
+<th style="text-align: right;">Night CM / order</th>
+<th style="text-align: right;">Day CM / order</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Base case (as in Q6)</td>
+<td style="text-align: right;"><strong>-Rs 21.52</strong></td>
+<td style="text-align: right;">Rs 97.17</td>
+</tr>
+<tr>
+<td style="text-align: left;">Refunds lose the 22% goods margin on the refunded GMV</td>
+<td style="text-align: right;"><strong>-Rs 24.36</strong></td>
+<td style="text-align: right;">Rs 94.88</td>
+</tr>
+<tr>
+<td style="text-align: left;">Refunds are a full cash loss</td>
+<td style="text-align: right;"><strong>-Rs 34.44</strong></td>
+<td style="text-align: right;">Rs 86.76</td>
+</tr>
+<tr>
+<td style="text-align: left;">Everyone pays the Rs 25 night fee (control group's margin, same volume)</td>
+<td style="text-align: right;"><strong>-Rs 8.25</strong></td>
+<td style="text-align: right;">Rs 97.17</td>
+</tr>
+<tr>
+<td style="text-align: left;">Marginal view: store already open, ignore its fixed cost</td>
+<td style="text-align: right;"><strong>Rs 48.71</strong></td>
+<td style="text-align: right;">Rs 97.17</td>
+</tr>
+</tbody>
+</table>
+<p>Night is negative in every case except the marginal view, which ignores the store cost. That view answers "should an open store take one more order?" (yes), not "should the store be open at night?".</p>
+<h2>4. The 12 questions (M3)</h2>
+<p>Each answer comes from the query of the same number in <code>sql/04_questions.sql</code> (printed in Appendix A and in <code>outputs/answers.md</code>). <code>tests/verify_answers.py</code> recomputes all 12 a second way, in pandas with no shared code (for example, the city comes from the store id instead of the city text), and gets the same numbers. The last column shows how the answer moves under a reasonable different definition.</p>
+<div class="answers long">
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">#</th>
+<th style="text-align: left;">Question</th>
+<th style="text-align: left;">Answer</th>
+<th style="text-align: left;">Definition used</th>
+<th style="text-align: left;">Alternative definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Q1</td>
+<td style="text-align: left;">Delivered orders after cleaning (16 weeks)</td>
+<td style="text-align: left;"><strong>316,981</strong></td>
+<td style="text-align: left;">Status DELIVERED, after removing duplicates and test orders. Refund rows and cancelled orders are not orders.</td>
+<td style="text-align: left;">-</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q2</td>
+<td style="text-align: left;">Net GMV by city since launch, ranked</td>
+<td style="text-align: left;">1. Bengaluru Rs 32,123,772<br>2. Mumbai Rs 29,164,027<br>3. Gurugram Rs 17,017,373<br>4. Hyderabad Rs 16,815,853</td>
+<td style="text-align: left;">Net GMV = GMV - refunds. A refund is linked to its original order by order_id and counted in that order's city.</td>
+<td style="text-align: left;">Same ranking on gross GMV.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q3</td>
+<td style="text-align: left;">Share of orders that are night orders</td>
+<td style="text-align: left;"><strong>16.89%</strong> (29,343 of 173,726)</td>
+<td style="text-align: left;">Night = placed 00:00-03:59 IST, after converting the UTC rows to IST.</td>
+<td style="text-align: left;">-</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q4</td>
+<td style="text-align: left;">AOV (GMV), night vs day</td>
+<td style="text-align: left;">Night <strong>Rs 475.08</strong><br>Day <strong>Rs 575.30</strong></td>
+<td style="text-align: left;">Mean GMV per delivered order, before discount.</td>
+<td style="text-align: left;">-</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q5</td>
+<td style="text-align: left;">On-time %, night vs day</td>
+<td style="text-align: left;">Night <strong>80.31%</strong><br>Day <strong>66.58%</strong></td>
+<td style="text-align: left;">On time = delivered_minutes &lt;= promised_minutes (night promise 15 min, day 10 min).</td>
+<td style="text-align: left;">Strictly &lt; promised: night 71.66%, day 55.62%.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q6</td>
+<td style="text-align: left;">Contribution margin per order, night vs day</td>
+<td style="text-align: left;">Night <strong>-Rs 21.52</strong><br>Day <strong>Rs 97.17</strong></td>
+<td style="text-align: left;">22% x (GMV - discount) + delivery fee - rider - Rs 7 packaging - night store cost. Store cost = Rs 2,300 x 896 store-nights (including any with no orders), spread over each store-night's orders.</td>
+<td style="text-align: left;">Refunds as lost goods margin: night -24.36, day 94.88. As full cash loss: -34.44 / 86.76.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q7</td>
+<td style="text-align: left;">City with the most negative margin per night order</td>
+<td style="text-align: left;"><strong>Hyderabad</strong> (-Rs 52.14)<br>then Gurugram (-Rs 50.65)</td>
+<td style="text-align: left;">Same margin as Q6, night orders only, by city.</td>
+<td style="text-align: left;">Hyderabad stays last if refunds cost 22% (-54.67) or the full amount (-63.64 vs Gurugram -63.53, nearly tied).</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q8</td>
+<td style="text-align: left;">Night repeat rate</td>
+<td style="text-align: left;"><strong>85.72%</strong> (7,687 of 8,968)</td>
+<td style="text-align: left;">Of customers with 1+ night order since launch, the share with 2+ night orders since launch.</td>
+<td style="text-align: left;">2+ orders at any time of day: 97.97%.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q9</td>
+<td style="text-align: left;">Refund rate, night vs day</td>
+<td style="text-align: left;">Night <strong>2.72%</strong><br>Day <strong>1.81%</strong></td>
+<td style="text-align: left;">Refunded GMV / GMV. The refund is counted at the original order's time.</td>
+<td style="text-align: left;">Counted at the refund's own time: night 3.71%, day 1.66%.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q10</td>
+<td style="text-align: left;">Duplicate order rows removed</td>
+<td style="text-align: left;"><strong>3,702</strong></td>
+<td style="text-align: left;">Rows sharing an order_id, after making time and city consistent. SELECT DISTINCT would catch only 1,133.</td>
+<td style="text-align: left;">-</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q11</td>
+<td style="text-align: left;">Raw rows stamped in UTC</td>
+<td style="text-align: left;"><strong>102,224</strong> (30.04% of raw rows)</td>
+<td style="text-align: left;">Counted on raw rows: every legacy_pos row (ISO time ending in Z).</td>
+<td style="text-align: left;">Counted after removing duplicates: 100,886.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q12</td>
+<td style="text-align: left;">Night orders per assigned user, free vs control, % lift</td>
+<td style="text-align: left;">Free <strong>0.7467</strong><br>Control <strong>0.6501</strong><br>Lift <strong>+14.85%</strong></td>
+<td style="text-align: left;">Intention to treat: every assigned user is in the denominator, ordering or not.</td>
+<td style="text-align: left;">Only users active since launch: lift +14.8%.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2>5. Experiment readout (M4)</h2>
+<p><strong>Design.</strong> 42,000 customers were randomly split before launch: free_delivery (night fee Rs 0) vs control (night fee Rs 25). The analysis is intention to treat: every assigned user counts, whether they ordered or not, from 28 Sep to 22 Nov (8 weeks). Margin is compared <strong>before</strong> the night store cost, because that cost is fixed and shared by both groups. All intervals are 95%. Code: <code>src/experiment.py</code>; full tables: <code>outputs/experiment.md</code>.</p>
+<h3>5.1 Was the split random?</h3>
+<p>Sample ratio: 21,098 free vs 20,902 control (50.23% free); chi-square against 50/50 gives p = 0.339, so there is no sample-ratio mismatch. City mix: p = 0.49. Before launch (weeks 1-8, nobody treated yet):</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Before launch</th>
+<th style="text-align: right;">Free delivery</th>
+<th style="text-align: right;">Control</th>
+<th style="text-align: right;">Std. mean diff.</th>
+<th style="text-align: right;">p</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Tenure at launch (days)</td>
+<td style="text-align: right;">253.62</td>
+<td style="text-align: right;">256.57</td>
+<td style="text-align: right;">-0.026</td>
+<td style="text-align: right;">0.009</td>
+</tr>
+<tr>
+<td style="text-align: left;">Pre-launch orders per user</td>
+<td style="text-align: right;">3.41</td>
+<td style="text-align: right;">3.41</td>
+<td style="text-align: right;">-0.002</td>
+<td style="text-align: right;">0.826</td>
+</tr>
+<tr>
+<td style="text-align: left;">Pre-launch GMV per user (Rs)</td>
+<td style="text-align: right;">1,961.78</td>
+<td style="text-align: right;">1,972.91</td>
+<td style="text-align: right;">-0.006</td>
+<td style="text-align: right;">0.534</td>
+</tr>
+<tr>
+<td style="text-align: left;">Active before launch (share)</td>
+<td style="text-align: right;">0.87</td>
+<td style="text-align: right;">0.86</td>
+<td style="text-align: right;">+0.031</td>
+<td style="text-align: right;">0.002</td>
+</tr>
+</tbody>
+</table>
+<p>The differences are tiny (the usual bar is a standardised mean difference under 0.1). Two are "significant" only because the sample is large, and adjusting for them does not change the result.</p>
+<h3>5.2 Effect of free delivery</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Metric (since launch)</th>
+<th style="text-align: right;">Free</th>
+<th style="text-align: right;">Control</th>
+<th style="text-align: right;">Difference [95% CI]</th>
+<th style="text-align: right;">p</th>
+<th style="text-align: right;">Lift [95% CI]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Night conversion (% of users with 1+ night order)</td>
+<td style="text-align: right;">21.53</td>
+<td style="text-align: right;">21.18</td>
+<td style="text-align: right;">+0.35 pp [-0.43, +1.14]</td>
+<td style="text-align: right;">0.377</td>
+<td style="text-align: right;">-</td>
+</tr>
+<tr>
+<td style="text-align: left;">Night orders per assigned user</td>
+<td style="text-align: right;">0.7467</td>
+<td style="text-align: right;">0.6501</td>
+<td style="text-align: right;">+0.0966 [+0.0670, +0.1262]</td>
+<td style="text-align: right;">&lt;0.001</td>
+<td style="text-align: right;">+14.9% [+10.1, +19.8]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Night AOV (Rs)</td>
+<td style="text-align: right;">475.54</td>
+<td style="text-align: right;">474.54</td>
+<td style="text-align: right;">+0.99 [-4.21, +6.19]</td>
+<td style="text-align: right;">0.708</td>
+<td style="text-align: right;">+0.2% [-0.9, +1.3]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Night margin per order before store cost (Rs)</td>
+<td style="text-align: right;">37.26</td>
+<td style="text-align: right;">61.99</td>
+<td style="text-align: right;">-24.73 [-25.87, -23.59]</td>
+<td style="text-align: right;">&lt;0.001</td>
+<td style="text-align: right;">-39.9% [-41.7, -38.1]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Night margin per assigned user (Rs)</td>
+<td style="text-align: right;">27.82</td>
+<td style="text-align: right;">40.30</td>
+<td style="text-align: right;">-12.48 [-14.16, -10.80]</td>
+<td style="text-align: right;">&lt;0.001</td>
+<td style="text-align: right;">-31.0% [-34.3, -27.5]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Day orders per assigned user</td>
+<td style="text-align: right;">3.4539</td>
+<td style="text-align: right;">3.4213</td>
+<td style="text-align: right;">+0.0326 [-0.0260, +0.0912]</td>
+<td style="text-align: right;">0.275</td>
+<td style="text-align: right;">+1.0% [-0.8, +2.7]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Total margin per assigned user, night + day (Rs)</td>
+<td style="text-align: right;">364.37</td>
+<td style="text-align: right;">371.84</td>
+<td style="text-align: right;">-7.47 [-13.77, -1.16]</td>
+<td style="text-align: right;">0.020</td>
+<td style="text-align: right;">-2.0% [-3.7, -0.3]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Night orders per user, regression-adjusted</td>
+<td style="text-align: right;">0.7471</td>
+<td style="text-align: right;">0.6501</td>
+<td style="text-align: right;">+0.0969 [+0.0673, +0.1266]</td>
+<td style="text-align: right;">&lt;0.001</td>
+<td style="text-align: right;">+14.9% [+10.4, +19.5]</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Frequency:</strong> +14.9% night orders per user (this is Q12), significant.</li>
+<li><strong>Conversion:</strong> +0.35 points, not significant: about the same share of users ordered at night.</li>
+<li><strong>AOV:</strong> +0.99 Rs, not significant: free delivery did not change the basket.</li>
+<li><strong>Margin:</strong> -Rs 24.73 per night order, almost exactly the Rs 25 fee given up. Per user, total margin (night + day) fell by Rs 7.47 (-2.0%, p = 0.020).</li>
+</ul>
+<h3>5.3 Novelty check</h3>
+<figure><svg xmlns:xlink="http://www.w3.org/1999/xlink" width="453.913906pt" height="188.514594pt" viewBox="0 0 453.913906 188.514594" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-23T11:05:23.904287</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 188.514594 
+L 453.913906 188.514594 
+L 453.913906 -0 
+L 0 -0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 44.953906 153.756 
+L 446.713906 153.756 
+L 446.713906 20.7 
+L 44.953906 20.7 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="m74d145e589" d="M 0 0 
+L 0 3.5 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m74d145e589" x="63.215724" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="63.215724" y="167.506" transform="rotate(-0 63.215724 167.506)">Wk 1</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#m74d145e589" x="115.392348" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="115.392348" y="167.506" transform="rotate(-0 115.392348 167.506)">Wk 2</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_3">
+      <g>
+       <use xlink:href="#m74d145e589" x="167.568971" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="167.568971" y="167.506" transform="rotate(-0 167.568971 167.506)">Wk 3</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#m74d145e589" x="219.745595" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="219.745595" y="167.506" transform="rotate(-0 219.745595 167.506)">Wk 4</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_5">
+      <g>
+       <use xlink:href="#m74d145e589" x="271.922218" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="271.922218" y="167.506" transform="rotate(-0 271.922218 167.506)">Wk 5</text>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#m74d145e589" x="324.098841" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="324.098841" y="167.506" transform="rotate(-0 324.098841 167.506)">Wk 6</text>
+     </g>
+    </g>
+    <g id="xtick_7">
+     <g id="line2d_7">
+      <g>
+       <use xlink:href="#m74d145e589" x="376.275465" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="376.275465" y="167.506" transform="rotate(-0 376.275465 167.506)">Wk 7</text>
+     </g>
+    </g>
+    <g id="xtick_8">
+     <g id="line2d_8">
+      <g>
+       <use xlink:href="#m74d145e589" x="428.452088" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="428.452088" y="167.506" transform="rotate(-0 428.452088 167.506)">Wk 8</text>
+     </g>
+    </g>
+    <g id="text_9">
+     <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="245.833906" y="179.785297" transform="rotate(-0 245.833906 179.785297)">Week since launch</text>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_9">
+      <path d="M 44.953906 131.565407 
+L 446.713906 131.565407 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_10">
+      <defs>
+       <path id="m39aec164ec" d="M 0 0 
+L -3.5 0 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m39aec164ec" x="44.953906" y="131.565407" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="37.953906" y="134.940407" transform="rotate(-0 37.953906 134.940407)">0%</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_11">
+      <path d="M 44.953906 109.220366 
+L 446.713906 109.220366 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_12">
+      <g>
+       <use xlink:href="#m39aec164ec" x="44.953906" y="109.220366" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="37.953906" y="112.595366" transform="rotate(-0 37.953906 112.595366)">10%</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_13">
+      <path d="M 44.953906 86.875324 
+L 446.713906 86.875324 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_14">
+      <g>
+       <use xlink:href="#m39aec164ec" x="44.953906" y="86.875324" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_12">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="37.953906" y="90.250324" transform="rotate(-0 37.953906 90.250324)">20%</text>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_15">
+      <path d="M 44.953906 64.530283 
+L 446.713906 64.530283 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_16">
+      <g>
+       <use xlink:href="#m39aec164ec" x="44.953906" y="64.530283" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_13">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="37.953906" y="67.905283" transform="rotate(-0 37.953906 67.905283)">30%</text>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_17">
+      <path d="M 44.953906 42.185242 
+L 446.713906 42.185242 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_18">
+      <g>
+       <use xlink:href="#m39aec164ec" x="44.953906" y="42.185242" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_14">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="37.953906" y="45.560242" transform="rotate(-0 37.953906 45.560242)">40%</text>
+     </g>
+    </g>
+    <g id="text_15">
+     <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="13.95" y="87.228" transform="rotate(-90 13.95 87.228)">Lift in night orders/user</text>
+    </g>
+   </g>
+   <g id="LineCollection_1">
+    <path d="M 63.215724 71.311022 
+L 63.215724 26.748 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #f4a77f; stroke-width: 2"/>
+    <path d="M 115.392348 90.863319 
+L 115.392348 49.241428 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #f4a77f; stroke-width: 2"/>
+    <path d="M 167.568971 122.314732 
+L 167.568971 85.63847 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #f4a77f; stroke-width: 2"/>
+    <path d="M 219.745595 117.634337 
+L 219.745595 79.627669 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #f4a77f; stroke-width: 2"/>
+    <path d="M 271.922218 126.584711 
+L 271.922218 89.618659 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #f4a77f; stroke-width: 2"/>
+    <path d="M 324.098841 121.492027 
+L 324.098841 84.365876 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #f4a77f; stroke-width: 2"/>
+    <path d="M 376.275465 132.372632 
+L 376.275465 96.014519 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #f4a77f; stroke-width: 2"/>
+    <path d="M 428.452088 147.708 
+L 428.452088 114.304844 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #f4a77f; stroke-width: 2"/>
+   </g>
+   <g id="line2d_19">
+    <defs>
+     <path id="m9653b8ca44" d="M 3 0 
+L -3 -0 
+" style="stroke: #f4a77f"/>
+    </defs>
+    <g clip-path="url(#p7288aedd25)">
+     <use xlink:href="#m9653b8ca44" x="63.215724" y="71.311022" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="115.392348" y="90.863319" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="167.568971" y="122.314732" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="219.745595" y="117.634337" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="271.922218" y="126.584711" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="324.098841" y="121.492027" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="376.275465" y="132.372632" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="428.452088" y="147.708" style="fill: #f47230; stroke: #f4a77f"/>
+    </g>
+   </g>
+   <g id="line2d_20">
+    <g clip-path="url(#p7288aedd25)">
+     <use xlink:href="#m9653b8ca44" x="63.215724" y="26.748" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="115.392348" y="49.241428" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="167.568971" y="85.63847" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="219.745595" y="79.627669" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="271.922218" y="89.618659" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="324.098841" y="84.365876" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="376.275465" y="96.014519" style="fill: #f47230; stroke: #f4a77f"/>
+     <use xlink:href="#m9653b8ca44" x="428.452088" y="114.304844" style="fill: #f47230; stroke: #f4a77f"/>
+    </g>
+   </g>
+   <g id="line2d_21">
+    <path d="M 44.953906 131.565407 
+L 446.713906 131.565407 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #666666; stroke-width: 0.8; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_22">
+    <path d="M 63.215724 49.841844 
+L 115.392348 70.813303 
+L 167.568971 104.647286 
+L 219.745595 99.33624 
+L 271.922218 108.79444 
+L 324.098841 103.613351 
+L 376.275465 114.880701 
+L 428.452088 131.629904 
+" clip-path="url(#p7288aedd25)" style="fill: none; stroke: #f47230; stroke-width: 2; stroke-linecap: square"/>
+    <defs>
+     <path id="m1deaf1d9c1" d="M 0 2.5 
+C 0.663008 2.5 1.29895 2.236584 1.767767 1.767767 
+C 2.236584 1.29895 2.5 0.663008 2.5 0 
+C 2.5 -0.663008 2.236584 -1.29895 1.767767 -1.767767 
+C 1.29895 -2.236584 0.663008 -2.5 0 -2.5 
+C -0.663008 -2.5 -1.29895 -2.236584 -1.767767 -1.767767 
+C -2.236584 -1.29895 -2.5 -0.663008 -2.5 0 
+C -2.5 0.663008 -2.236584 1.29895 -1.767767 1.767767 
+C -1.29895 2.236584 -0.663008 2.5 0 2.5 
+z
+" style="stroke: #f47230"/>
+    </defs>
+    <g clip-path="url(#p7288aedd25)">
+     <use xlink:href="#m1deaf1d9c1" x="63.215724" y="49.841844" style="fill: #f47230; stroke: #f47230"/>
+     <use xlink:href="#m1deaf1d9c1" x="115.392348" y="70.813303" style="fill: #f47230; stroke: #f47230"/>
+     <use xlink:href="#m1deaf1d9c1" x="167.568971" y="104.647286" style="fill: #f47230; stroke: #f47230"/>
+     <use xlink:href="#m1deaf1d9c1" x="219.745595" y="99.33624" style="fill: #f47230; stroke: #f47230"/>
+     <use xlink:href="#m1deaf1d9c1" x="271.922218" y="108.79444" style="fill: #f47230; stroke: #f47230"/>
+     <use xlink:href="#m1deaf1d9c1" x="324.098841" y="103.613351" style="fill: #f47230; stroke: #f47230"/>
+     <use xlink:href="#m1deaf1d9c1" x="376.275465" y="114.880701" style="fill: #f47230; stroke: #f47230"/>
+     <use xlink:href="#m1deaf1d9c1" x="428.452088" y="131.629904" style="fill: #f47230; stroke: #f47230"/>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 44.953906 153.756 
+L 44.953906 20.7 
+" style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 44.953906 153.756 
+L 446.713906 153.756 
+" style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="69.476919" y="45.372836" transform="rotate(-0 69.476919 45.372836)">+37%</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="121.653543" y="66.344295" transform="rotate(-0 121.653543 66.344295)">+27%</text>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="173.830166" y="100.178278" transform="rotate(-0 173.830166 100.178278)">+12%</text>
+   </g>
+   <g id="text_19">
+    <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="226.006789" y="94.867231" transform="rotate(-0 226.006789 94.867231)">+14%</text>
+   </g>
+   <g id="text_20">
+    <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="278.183413" y="104.325432" transform="rotate(-0 278.183413 104.325432)">+10%</text>
+   </g>
+   <g id="text_21">
+    <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="330.360036" y="99.144342" transform="rotate(-0 330.360036 99.144342)">+13%</text>
+   </g>
+   <g id="text_22">
+    <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="382.536659" y="110.411692" transform="rotate(-0 382.536659 110.411692)">+7%</text>
+   </g>
+   <g id="text_23">
+    <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="434.713283" y="127.160895" transform="rotate(-0 434.713283 127.160895)">0%</text>
+   </g>
+   <g id="text_24">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="44.953906" y="14.7" transform="rotate(-0 44.953906 14.7)">Free-delivery lift by week since launch (95% CI): a novelty effect</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p7288aedd25">
+   <rect x="44.953906" y="20.7" width="401.76" height="133.056"/>
+  </clipPath>
+ </defs>
+</svg>
+</figure>
+<p>The effect fades week by week: +37%, +27%, +12%, +14%, +10%, +13%, +7%, 0%. A regression of weekly orders on group x week (SEs clustered by user) puts the decline at -0.0034 orders per user per week (95% CI -0.0043 to -0.0025, p &lt; 0.001). By week 8 the lift is 0.0% (CI -7.2% to +7.7%).</p>
+<h3>5.4 What it was worth</h3>
+<p>Over 8 weeks the free group placed about <strong>2,038 extra night orders</strong>, but Zippto waived <strong>Rs 393,850</strong> in fees (15,754 orders x Rs 25). Total margin before store cost changed by <strong>-Rs 157,497</strong>. Free night delivery bought orders at a loss, and the extra orders stopped once the novelty wore off.</p>
+<h3>5.5 Could the result be wrong?</h3>
+<p><strong>Short answer: the +14.9% lift is real but temporary, and the margin loss is real.</strong> The number to plan with is the week-8 lift (about 0), not the 8-week average. The checks behind that:</p>
+<div class="long">
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Risk</th>
+<th style="text-align: left;">What I checked</th>
+<th style="text-align: left;">Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">The groups were not really random</td>
+<td style="text-align: left;">Sample ratio 21,098 / 20,902: p = 0.34. City mix p = 0.49. Pre-launch orders and GMV match (standardised difference under 0.01). Tenure and 'active before launch' differ slightly (p &lt; 0.01, but standardised difference of 0.03 at most), and adjusting for them gives the same lift (+14.9%).</td>
+<td style="text-align: left;">No sign of a problem</td>
+</tr>
+<tr>
+<td style="text-align: left;">The average hides a fading effect</td>
+<td style="text-align: left;">Lift by week falls from +37% to 0%; the effect shrinks by 0.0034 orders per user each week (p &lt; 0.001).</td>
+<td style="text-align: left;"><strong>Yes: the +14.9% will not last.</strong> The long-run lift is about 0</td>
+</tr>
+<tr>
+<td style="text-align: left;">The two groups affect each other</td>
+<td style="text-align: left;">Both share riders and stores. Night on-time % by group stays within 2.5 points every week, with no pattern, so extra free orders did not slow control deliveries. Store cost is shared, so margin per order is compared before store cost.</td>
+<td style="text-align: left;">No sign of interference</td>
+</tr>
+<tr>
+<td style="text-align: left;">Too many metrics tested</td>
+<td style="text-align: left;">8 headline metrics. The frequency and margin effects have p &lt; 0.001 and survive a Bonferroni correction (0.05 / 8). Conversion (p = 0.38) and AOV (p = 0.71) are not significant and are reported that way.</td>
+<td style="text-align: left;">Main results hold</td>
+</tr>
+<tr>
+<td style="text-align: left;">Where the lift comes from</td>
+<td style="text-align: left;">Conversion barely moved (+0.35 points, not significant), so free delivery made existing night users order more often rather than bringing in new night users.</td>
+<td style="text-align: left;">Changes the story, not the number</td>
+</tr>
+<tr>
+<td style="text-align: left;">A different denominator or a few heavy users drive it</td>
+<td style="text-align: left;">Only users active since launch: +14.8%. CUPED and regression adjustment: +14.9% and +14.9%. Order-level metrics use SEs clustered by customer.</td>
+<td style="text-align: left;">Robust</td>
+</tr>
+<tr>
+<td style="text-align: left;">The 8 weeks are not typical</td>
+<td style="text-align: left;">The test ran from late September to November, the festive season. Weeks 17-20 run into Christmas and New Year.</td>
+<td style="text-align: left;">A real limit: re-check after the holidays</td>
+</tr>
+<tr>
+<td style="text-align: left;">The margin assumptions are wrong</td>
+<td style="text-align: left;">The 22% goods margin is assumed the same for night and day baskets, and rider cost comes from the cost sheet. If night baskets carry a different margin, night CM moves.</td>
+<td style="text-align: left;">Direction safe: night is negative in every case in section 3</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2>6. Bonus</h2>
+<h3>6.1 Do night users order more during the day too?</h3>
+<p><strong>No.</strong> Comparing day orders per user per week before and after launch, night users vs everyone else (difference-in-differences, SEs clustered by user): <strong>-0.0066</strong> day orders per user per week (95% CI -0.0143 to +0.0010, p = 0.09). The randomised experiment gives the causal version: each extra night order came with <strong>+0.34 extra day orders</strong> (95% CI -0.28 to +0.95), and that interval includes 0. Night delivery adds night orders; it does not make customers order more in the day. Details: <code>outputs/bonus.md</code>.</p>
+<h3>6.2 4-week night demand forecast</h3>
+<figure><svg xmlns:xlink="http://www.w3.org/1999/xlink" width="458.420937pt" height="176.235297pt" viewBox="0 0 458.420937 176.235297" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-23T11:05:23.933520</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 176.235297 
+L 458.420937 176.235297 
+L 458.420937 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 49.460938 153.756 
+L 451.220937 153.756 
+L 451.220937 20.7 
+L 49.460938 20.7 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="m2d93706497" d="M 0 0 
+L 0 3.5 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m2d93706497" x="67.722756" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="67.722756" y="167.506" transform="rotate(-0 67.722756 167.506)">Wk 9</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#m2d93706497" x="100.926061" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="100.926061" y="167.506" transform="rotate(-0 100.926061 167.506)">Wk 10</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_3">
+      <g>
+       <use xlink:href="#m2d93706497" x="134.129367" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="134.129367" y="167.506" transform="rotate(-0 134.129367 167.506)">Wk 11</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#m2d93706497" x="167.332673" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="167.332673" y="167.506" transform="rotate(-0 167.332673 167.506)">Wk 12</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_5">
+      <g>
+       <use xlink:href="#m2d93706497" x="200.535979" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="200.535979" y="167.506" transform="rotate(-0 200.535979 167.506)">Wk 13</text>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#m2d93706497" x="233.739285" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="233.739285" y="167.506" transform="rotate(-0 233.739285 167.506)">Wk 14</text>
+     </g>
+    </g>
+    <g id="xtick_7">
+     <g id="line2d_7">
+      <g>
+       <use xlink:href="#m2d93706497" x="266.94259" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="266.94259" y="167.506" transform="rotate(-0 266.94259 167.506)">Wk 15</text>
+     </g>
+    </g>
+    <g id="xtick_8">
+     <g id="line2d_8">
+      <g>
+       <use xlink:href="#m2d93706497" x="300.145896" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="300.145896" y="167.506" transform="rotate(-0 300.145896 167.506)">Wk 16</text>
+     </g>
+    </g>
+    <g id="xtick_9">
+     <g id="line2d_9">
+      <g>
+       <use xlink:href="#m2d93706497" x="333.349202" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="333.349202" y="167.506" transform="rotate(-0 333.349202 167.506)">Wk 17</text>
+     </g>
+    </g>
+    <g id="xtick_10">
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#m2d93706497" x="366.552508" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="366.552508" y="167.506" transform="rotate(-0 366.552508 167.506)">Wk 18</text>
+     </g>
+    </g>
+    <g id="xtick_11">
+     <g id="line2d_11">
+      <g>
+       <use xlink:href="#m2d93706497" x="399.755814" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="399.755814" y="167.506" transform="rotate(-0 399.755814 167.506)">Wk 19</text>
+     </g>
+    </g>
+    <g id="xtick_12">
+     <g id="line2d_12">
+      <g>
+       <use xlink:href="#m2d93706497" x="432.959119" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_12">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="432.959119" y="167.506" transform="rotate(-0 432.959119 167.506)">Wk 20</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_13">
+      <path d="M 49.460938 153.756 
+L 451.220937 153.756 
+" clip-path="url(#pa3aaa1ae7a)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_14">
+      <defs>
+       <path id="m725fe5144a" d="M 0 0 
+L -3.5 0 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m725fe5144a" x="49.460938" y="153.756" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_13">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="42.460938" y="157.131" transform="rotate(-0 42.460938 157.131)">3,000</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_15">
+      <path d="M 49.460938 129.564 
+L 451.220937 129.564 
+" clip-path="url(#pa3aaa1ae7a)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_16">
+      <g>
+       <use xlink:href="#m725fe5144a" x="49.460938" y="129.564" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_14">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="42.460938" y="132.939" transform="rotate(-0 42.460938 132.939)">3,200</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_17">
+      <path d="M 49.460938 105.372 
+L 451.220937 105.372 
+" clip-path="url(#pa3aaa1ae7a)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_18">
+      <g>
+       <use xlink:href="#m725fe5144a" x="49.460938" y="105.372" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_15">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="42.460938" y="108.747" transform="rotate(-0 42.460938 108.747)">3,400</text>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_19">
+      <path d="M 49.460938 81.18 
+L 451.220937 81.18 
+" clip-path="url(#pa3aaa1ae7a)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_20">
+      <g>
+       <use xlink:href="#m725fe5144a" x="49.460938" y="81.18" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_16">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="42.460938" y="84.555" transform="rotate(-0 42.460938 84.555)">3,600</text>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_21">
+      <path d="M 49.460938 56.988 
+L 451.220937 56.988 
+" clip-path="url(#pa3aaa1ae7a)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_22">
+      <g>
+       <use xlink:href="#m725fe5144a" x="49.460938" y="56.988" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_17">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="42.460938" y="60.363" transform="rotate(-0 42.460938 60.363)">3,800</text>
+     </g>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_23">
+      <path d="M 49.460938 32.796 
+L 451.220937 32.796 
+" clip-path="url(#pa3aaa1ae7a)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_24">
+      <g>
+       <use xlink:href="#m725fe5144a" x="49.460938" y="32.796" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_18">
+      <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: end; fill: #666666" x="42.460938" y="36.171" transform="rotate(-0 42.460938 36.171)">4,000</text>
+     </g>
+    </g>
+    <g id="text_19">
+     <text style="font-size: 9px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #666666" x="13.95" y="87.228" transform="rotate(-90 13.95 87.228)">Night orders per week</text>
+    </g>
+   </g>
+   <g id="FillBetweenPolyCollection_1">
+    <defs>
+     <path id="ma7b9fb744a" d="M 333.349202 -105.413754 
+L 333.349202 -56.694754 
+L 366.552508 -53.420552 
+L 399.755814 -50.701295 
+L 432.959119 -48.378554 
+L 432.959119 -108.051971 
+L 432.959119 -108.051971 
+L 399.755814 -106.955229 
+L 366.552508 -106.038319 
+L 333.349202 -105.413754 
+z
+"/>
+    </defs>
+    <g clip-path="url(#pa3aaa1ae7a)">
+     <use xlink:href="#ma7b9fb744a" x="0" y="176.235297" style="fill: #257de0; fill-opacity: 0.12"/>
+    </g>
+   </g>
+   <g id="FillBetweenPolyCollection_2">
+    <defs>
+     <path id="m6283cc119b" d="M 333.349202 -96.982677 
+L 333.349202 -65.125831 
+L 366.552508 -62.526331 
+L 399.755814 -60.436332 
+L 432.959119 -58.70535 
+L 432.959119 -97.725175 
+L 432.959119 -97.725175 
+L 399.755814 -97.220193 
+L 366.552508 -96.93254 
+L 333.349202 -96.982677 
+z
+"/>
+    </defs>
+    <g clip-path="url(#pa3aaa1ae7a)">
+     <use xlink:href="#m6283cc119b" x="0" y="176.235297" style="fill: #257de0; fill-opacity: 0.22"/>
+    </g>
+   </g>
+   <g id="line2d_25">
+    <path d="M 67.722756 39.32784 
+L 100.926061 61.10064 
+L 134.129367 58.07664 
+L 167.332673 86.0184 
+L 200.535979 88.67952 
+L 233.739285 76.70448 
+L 266.94259 85.17168 
+L 300.145896 88.67952 
+" clip-path="url(#pa3aaa1ae7a)" style="fill: none; stroke: #191919; stroke-width: 2; stroke-linecap: square"/>
+    <defs>
+     <path id="m800cc6953f" d="M 0 2 
+C 0.530406 2 1.03916 1.789267 1.414214 1.414214 
+C 1.789267 1.03916 2 0.530406 2 0 
+C 2 -0.530406 1.789267 -1.03916 1.414214 -1.414214 
+C 1.03916 -1.789267 0.530406 -2 0 -2 
+C -0.530406 -2 -1.03916 -1.789267 -1.414214 -1.414214 
+C -1.789267 -1.03916 -2 -0.530406 -2 0 
+C -2 0.530406 -1.789267 1.03916 -1.414214 1.414214 
+C -1.03916 1.789267 -0.530406 2 0 2 
+z
+" style="stroke: #191919"/>
+    </defs>
+    <g clip-path="url(#pa3aaa1ae7a)">
+     <use xlink:href="#m800cc6953f" x="67.722756" y="39.32784" style="fill: #191919; stroke: #191919"/>
+     <use xlink:href="#m800cc6953f" x="100.926061" y="61.10064" style="fill: #191919; stroke: #191919"/>
+     <use xlink:href="#m800cc6953f" x="134.129367" y="58.07664" style="fill: #191919; stroke: #191919"/>
+     <use xlink:href="#m800cc6953f" x="167.332673" y="86.0184" style="fill: #191919; stroke: #191919"/>
+     <use xlink:href="#m800cc6953f" x="200.535979" y="88.67952" style="fill: #191919; stroke: #191919"/>
+     <use xlink:href="#m800cc6953f" x="233.739285" y="76.70448" style="fill: #191919; stroke: #191919"/>
+     <use xlink:href="#m800cc6953f" x="266.94259" y="85.17168" style="fill: #191919; stroke: #191919"/>
+     <use xlink:href="#m800cc6953f" x="300.145896" y="88.67952" style="fill: #191919; stroke: #191919"/>
+    </g>
+   </g>
+   <g id="line2d_26">
+    <path d="M 300.145896 88.67952 
+L 333.349202 95.181043 
+L 366.552508 96.505862 
+L 399.755814 97.407035 
+L 432.959119 98.020034 
+" clip-path="url(#pa3aaa1ae7a)" style="fill: none; stroke-dasharray: 7.4,3.2; stroke-dashoffset: 0; stroke: #257de0; stroke-width: 2"/>
+    <defs>
+     <path id="mb333273d18" d="M 0 2 
+C 0.530406 2 1.03916 1.789267 1.414214 1.414214 
+C 1.789267 1.03916 2 0.530406 2 0 
+C 2 -0.530406 1.789267 -1.03916 1.414214 -1.414214 
+C 1.03916 -1.789267 0.530406 -2 0 -2 
+C -0.530406 -2 -1.03916 -1.789267 -1.414214 -1.414214 
+C -1.789267 -1.03916 -2 -0.530406 -2 0 
+C -2 0.530406 -1.789267 1.03916 -1.414214 1.414214 
+C -1.03916 1.789267 -0.530406 2 0 2 
+z
+" style="stroke: #257de0"/>
+    </defs>
+    <g clip-path="url(#pa3aaa1ae7a)">
+     <use xlink:href="#mb333273d18" x="300.145896" y="88.67952" style="fill: #257de0; stroke: #257de0"/>
+     <use xlink:href="#mb333273d18" x="333.349202" y="95.181043" style="fill: #257de0; stroke: #257de0"/>
+     <use xlink:href="#mb333273d18" x="366.552508" y="96.505862" style="fill: #257de0; stroke: #257de0"/>
+     <use xlink:href="#mb333273d18" x="399.755814" y="97.407035" style="fill: #257de0; stroke: #257de0"/>
+     <use xlink:href="#mb333273d18" x="432.959119" y="98.020034" style="fill: #257de0; stroke: #257de0"/>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 49.460938 153.756 
+L 49.460938 20.7 
+" style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 49.460937 153.756 
+L 451.220937 153.756 
+" style="fill: none; stroke: #c2c2c2; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_20">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="49.460938" y="14.7" transform="rotate(-0 49.460938 14.7)">Weekly night orders: actual (weeks 9-16) and forecast (weeks 17-20)</text>
+   </g>
+   <g id="legend_1">
+    <g id="patch_5">
+     <path d="M 181.010938 33.9 
+L 197.010938 33.9 
+L 197.010938 28.3 
+L 181.010938 28.3 
+z
+" style="fill: #257de0; fill-opacity: 0.12"/>
+    </g>
+    <g id="text_21">
+     <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="203.410938" y="33.9" transform="rotate(-0 203.410938 33.9)">95% band</text>
+    </g>
+    <g id="patch_6">
+     <path d="M 255.439688 33.9 
+L 271.439687 33.9 
+L 271.439687 28.3 
+L 255.439688 28.3 
+z
+" style="fill: #257de0; fill-opacity: 0.22"/>
+    </g>
+    <g id="text_22">
+     <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="277.839688" y="33.9" transform="rotate(-0 277.839688 33.9)">80% band</text>
+    </g>
+    <g id="line2d_27">
+     <path d="M 329.868438 31.1 
+L 337.868438 31.1 
+L 345.868438 31.1 
+" style="fill: none; stroke: #191919; stroke-width: 2; stroke-linecap: square"/>
+     <g>
+      <use xlink:href="#m800cc6953f" x="337.868438" y="31.1" style="fill: #191919; stroke: #191919"/>
+     </g>
+    </g>
+    <g id="text_23">
+     <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="352.268438" y="33.9" transform="rotate(-0 352.268438 33.9)">Actual</text>
+    </g>
+    <g id="line2d_28">
+     <path d="M 390.502187 31.1 
+L 398.502187 31.1 
+L 406.502187 31.1 
+" style="fill: none; stroke-dasharray: 7.4,3.2; stroke-dashoffset: 0; stroke: #257de0; stroke-width: 2"/>
+     <g>
+      <use xlink:href="#mb333273d18" x="398.502187" y="31.1" style="fill: #257de0; stroke: #257de0"/>
+     </g>
+    </g>
+    <g id="text_24">
+     <text style="font-size: 8px; font-family: 'Helvetica', 'Arial', 'DejaVu Sans'; text-anchor: start" x="412.902187" y="33.9" transform="rotate(-0 412.902187 33.9)">Forecast</text>
+    </g>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pa3aaa1ae7a">
+   <rect x="49.460938" y="20.7" width="401.76" height="133.056"/>
+  </clipPath>
+ </defs>
+</svg>
+</figure>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Week</th>
+<th style="text-align: right;">Forecast</th>
+<th style="text-align: right;">80% band</th>
+<th style="text-align: right;">95% band</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Wk 17 (23 Nov)</td>
+<td style="text-align: right;">3,484</td>
+<td style="text-align: right;">3,353 - 3,616</td>
+<td style="text-align: right;">3,283 - 3,686</td>
+</tr>
+<tr>
+<td style="text-align: left;">Wk 18 (30 Nov)</td>
+<td style="text-align: right;">3,473</td>
+<td style="text-align: right;">3,331 - 3,616</td>
+<td style="text-align: right;">3,256 - 3,691</td>
+</tr>
+<tr>
+<td style="text-align: left;">Wk 19 (07 Dec)</td>
+<td style="text-align: right;">3,466</td>
+<td style="text-align: right;">3,314 - 3,618</td>
+<td style="text-align: right;">3,233 - 3,698</td>
+</tr>
+<tr>
+<td style="text-align: left;">Wk 20 (14 Dec)</td>
+<td style="text-align: right;">3,461</td>
+<td style="text-align: right;">3,299 - 3,622</td>
+<td style="text-align: right;">3,214 - 3,707</td>
+</tr>
+</tbody>
+</table>
+<p>Model: the control group never had a novelty effect, so its recent level is the steady state; the free group = control x (1 + lift), with the lift decaying at the rate fitted on weeks 9-16. In a backtest (train on weeks 9-14, predict 15-16) its error was 2.1% vs 2.4% for "same as last week". <strong>Flat at about 3,471 a week, 13,884 over 4 weeks.</strong> Bengaluru and Mumbai stay near 40 orders per store-night, Gurugram and Hyderabad near 22, still below break-even. Caveat: only 8 weeks of history, and a holiday period ahead.</p>
+<h3>6.3 Ask the data</h3>
+<p>The dashboard's "Ask the data" tab answers plain-English questions. Gemini writes one SQL query from the question and the table descriptions (it never sees the order data). The query is checked (read-only, one statement, no file access), run in a locked-down DuckDB, and shown under the answer. If Gemini is unavailable, built-in rules answer. Tested with <code>tests/eval_chat.py</code>: <strong>10 of 10 official questions</strong> came back with the verified numbers (Q10 and Q11 are about the raw file, which the chat does not query); a follow-up question kept its context; and a request to delete all rows was refused, with the data unchanged. Results: <code>outputs/chat_eval.md</code>.</p>
+<h2>Appendix A: the 12 queries</h2>
+<p>From <code>sql/04_questions.sql</code>, run on the cleaned tables built by <code>sql/01_clean.sql</code> to <code>sql/03_unit_economics.sql</code>.</p>
+<div class="q">
+<p><strong>Q1. Delivered orders after cleaning (all 16 weeks)</strong></p>
+<pre><code class="language-sql">SELECT count(*) AS delivered_orders
+FROM delivered;
+</code></pre>
+</div>
+<div class="q">
+<p><strong>Q2. Net GMV (GMV minus refunds) by city since launch, ranked</strong></p>
+<pre><code class="language-sql">SELECT
+    rank() OVER (ORDER BY sum(gmv) - sum(refund_amount) DESC) AS rank,
+    city,
+    round(sum(gmv), 2)                        AS gmv,
+    round(sum(refund_amount), 2)              AS refunds,
+    round(sum(gmv) - sum(refund_amount), 2)   AS net_gmv
+FROM delivered
+WHERE since_launch
+GROUP BY city
+ORDER BY rank;
+</code></pre>
+</div>
+<div class="q">
+<p><strong>Q3. Share of orders since launch that are night orders (%)</strong></p>
+<pre><code class="language-sql">SELECT
+    count(*) FILTER (WHERE is_night)                               AS night_orders,
+    count(*)                                                       AS all_orders,
+    round(100.0 * count(*) FILTER (WHERE is_night) / count(*), 2)  AS night_share_pct
+FROM delivered
+WHERE since_launch;
+</code></pre>
+</div>
+<div class="q">
+<p><strong>Q4. Average order value (GMV) of night and day orders since launch</strong></p>
+<pre><code class="language-sql">SELECT
+    CASE WHEN is_night THEN 'Night' ELSE 'Day' END AS band,
+    count(*)                                       AS orders,
+    round(avg(gmv), 2)                             AS aov_gmv
+FROM delivered
+WHERE since_launch
+GROUP BY band
+ORDER BY band DESC;
+</code></pre>
+</div>
+<div class="q">
+<p><strong>Q5. On-time % (delivered within promised minutes), night vs day, since launch</strong></p>
+<pre><code class="language-sql">SELECT
+    CASE WHEN is_night THEN 'Night' ELSE 'Day' END   AS band,
+    count(*)                                         AS orders,
+    round(100.0 * avg(CAST(on_time AS INTEGER)), 2)  AS on_time_pct
+FROM delivered
+WHERE since_launch
+GROUP BY band
+ORDER BY band DESC;
+</code></pre>
+</div>
+<div class="q">
+<p><strong>Q6. Contribution margin per order, night vs day, since launch (incl. store-nights with no orders)</strong></p>
+<pre><code class="language-sql">SELECT
+    CASE WHEN is_night THEN 'Night' ELSE 'Day' END            AS band,
+    count(*)                                                  AS orders,
+    round(avg(net_revenue), 2)                                AS net_revenue_per_order,
+    round(avg(rider_cost), 2)                                 AS rider_cost_per_order,
+    round(avg(packaging_cost), 2)                             AS packaging_per_order,
+    round((sum(store_cost_alloc)
+           + CASE WHEN is_night THEN (SELECT coalesce(sum(cost),0) FROM unallocated_store_cost) ELSE 0 END)
+          / count(*), 2)                                      AS store_cost_per_order,
+    round((sum(contribution_margin)
+           - CASE WHEN is_night THEN (SELECT coalesce(sum(cost),0) FROM unallocated_store_cost) ELSE 0 END)
+          / count(*), 2)                                      AS cm_per_order
+FROM order_margin
+WHERE since_launch
+GROUP BY is_night
+ORDER BY band DESC;
+</code></pre>
+</div>
+<div class="q">
+<p><strong>Q7. City with the most negative contribution margin per night order (since launch)</strong></p>
+<pre><code class="language-sql">SELECT city, orders AS night_orders, round(cm_per_order, 2) AS cm_per_night_order
+FROM margin_by_city_band
+WHERE band = 'Night'
+ORDER BY cm_per_order ASC;
+</code></pre>
+</div>
+<div class="q">
+<p><strong>Q8. Night repeat rate: of customers with a night order since launch, % with 2+ night orders</strong></p>
+<pre><code class="language-sql">WITH c AS (
+    SELECT customer_id, count(*) AS night_orders
+    FROM delivered
+    WHERE since_launch AND is_night
+    GROUP BY customer_id
+)
+SELECT
+    count(*)                                                        AS night_customers,
+    count(*) FILTER (WHERE night_orders &gt;= 2)                       AS repeat_customers,
+    round(100.0 * count(*) FILTER (WHERE night_orders &gt;= 2) / count(*), 2) AS night_repeat_rate_pct
+FROM c;
+</code></pre>
+</div>
+<div class="q">
+<p><strong>Q9. Refund rate (refunded GMV as % of GMV), night vs day, since launch</strong></p>
+<pre><code class="language-sql">SELECT
+    CASE WHEN is_night THEN 'Night' ELSE 'Day' END             AS band,
+    round(sum(gmv), 2)                                         AS gmv,
+    round(sum(refund_amount), 2)                               AS refunded_gmv,
+    round(100.0 * sum(refund_amount) / sum(gmv), 2)            AS refund_rate_pct
+FROM delivered
+WHERE since_launch
+GROUP BY band
+ORDER BY band DESC;
+</code></pre>
+</div>
+<div class="q">
+<p><strong>Q10. Duplicate order rows removed</strong></p>
+<pre><code class="language-sql">SELECT
+    count(*)                              AS raw_rows,
+    count(DISTINCT order_id)              AS unique_order_ids,
+    count(*) - count(DISTINCT order_id)   AS duplicate_rows_removed
+FROM orders_std;
+</code></pre>
+</div>
+<div class="q">
+<p><strong>Q11. Raw rows with timestamps in UTC</strong></p>
+<pre><code class="language-sql">SELECT
+    count(*) FILTER (WHERE ts_was_utc)    AS utc_rows,
+    count(*)                              AS raw_rows,
+    round(100.0 * count(*) FILTER (WHERE ts_was_utc) / count(*), 2) AS utc_pct
+FROM orders_std;
+</code></pre>
+</div>
+<div class="q">
+<p><strong>Q12. Experiment: night orders per assigned user, free delivery vs control, since launch, % lift</strong></p>
+<pre><code class="language-sql">WITH users AS (
+    SELECT experiment_group, count(*) AS assigned_users
+    FROM assignment GROUP BY experiment_group
+),
+night AS (
+    SELECT experiment_group, count(*) AS night_orders
+    FROM delivered
+    WHERE since_launch AND is_night
+    GROUP BY experiment_group
+),
+r AS (
+    SELECT u.experiment_group, u.assigned_users, n.night_orders,
+           n.night_orders / u.assigned_users AS night_orders_per_user
+    FROM users u JOIN night n USING (experiment_group)
+)
+SELECT experiment_group, assigned_users, night_orders,
+       round(night_orders_per_user, 4) AS night_orders_per_user,
+       round(100.0 * (night_orders_per_user
+             / (SELECT night_orders_per_user FROM r WHERE experiment_group = 'control') - 1), 2)
+                                       AS lift_vs_control_pct
+FROM r
+ORDER BY experiment_group DESC;
+</code></pre>
+</div>
+<h2 class="nobreak">Appendix B: how to reproduce</h2>
+<pre><code class="language-bash">git clone https://github.com/ArunPentaboyina8/zippto-night-owl &amp;&amp; cd zippto-night-owl
+python -m venv .venv &amp;&amp; source .venv/bin/activate &amp;&amp; pip install -r requirements.txt
+python src/run_pipeline.py      # cleaning, data quality, margin, 12 answers
+python src/experiment.py        # experiment readout
+python src/bonus.py             # halo + forecast
+python tests/verify_answers.py  # independent re-computation of the 12 answers
+python src/build_report.py      # this report
+streamlit run app/streamlit_app.py
+</code></pre>
+</body></html>

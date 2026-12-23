@@ -86,3 +86,22 @@ independent query before it went into the report.
   Fix: quick retries on 503/429 and shorter time limits. Second run: 10 of 10, all answered by Gemini.
 - Lesson: the model's SQL was right every time it answered; availability was the real risk, which is why
   the rules fallback stays.
+
+## 2026-12-23: the written report
+
+### Where AI helped
+- Drafted `src/build_report.py`: the charts, the page layout and a first version of the text.
+
+### How I checked it
+- No number in the report is typed by hand. The script reads the same DuckDB tables, SQL blocks and output
+  files as the dashboard, and stops with an error if the report's night and day margin differ from the Q6
+  query, or if the night store cost is not fully allocated (sum of allocations = Rs 2,060,800).
+- The "alternative definition" column comes from running `tests/verify_answers.py`, the independent pandas
+  re-computation, during the build.
+- Every page of the PDF was rendered and read before committing.
+
+### What went wrong
+- First render: the 12-answer table came out as raw text (markdown inside an HTML block is not converted
+  unless marked), a "|" in "|SMD|" split a table cell in two, week 8 printed as "-0%", and the chat result
+  showed "0 of 0" because the script looked for the wrong word in `outputs/chat_eval.md`. All four were found
+  by reading the pages, not by the code, and fixed.

@@ -9,8 +9,10 @@ Design facts (checked in the data):
   * Analysis = intention-to-treat on ALL assigned users (users who never
     ordered count as zeros), since launch (8 weeks, weeks 9-16).
 
-Writes outputs/experiment.md and outputs/experiment_weekly.csv.
+Writes outputs/experiment.md and outputs/experiment_weekly.csv, plus CSV/JSON copies
+of the results (experiment_effects.csv, _balance.csv, _ontime.csv, _summary.json) for the report.
 """
+import json
 from pathlib import Path
 
 import duckdb
@@ -228,13 +230,24 @@ def main():
               f"(Rs {fd.loc['Total margin per assigned user (night + day), Rs', 'diff']:.2f} per user, "
               f"95% CI {fd.loc['Total margin per assigned user (night + day), Rs', 'ci_low']:.2f} to "
               f"{fd.loc['Total margin per assigned user (night + day), Rs', 'ci_high']:.2f}).\n"
-              f"- Lift in weeks 15-16 only: {last2.lift_pct.round(1).tolist()} %.\n")
+              f"- Lift in weeks 15-16 only: " + ", ".join(f"{x:+.1f}%" for x in last2.lift_pct) + ".\n")
     md.append("\n## 5. Spillover check: night on-time % by group and week\n")
     md.append("Both groups share riders and stores, so extra free-delivery orders could slow control "
               "deliveries (which would break the 'no interference' assumption).\n")
     md.append(ot.pivot(index="week", columns="experiment_group", values="on_time")
               .mul(100).to_markdown(floatfmt=".2f"))
     (OUT / "experiment.md").write_text("\n".join(md))
+    # machine-readable copies for the report (src/build_report.py)
+    eff.to_csv(OUT / "experiment_effects.csv", index=False)
+    bal.to_csv(OUT / "experiment_balance.csv", index=False)
+    (ot.pivot(index="week", columns="experiment_group", values="on_time").mul(100)
+       .reset_index().to_csv(OUT / "experiment_ontime.csv", index=False))
+    (OUT / "experiment_summary.json").write_text(json.dumps({
+        "n_free": int(n1), "n_control": int(n0), "srm_p": float(srm.pvalue), "city_p": float(city_p),
+        "trend_per_week": float(b), "trend_ci": [float(b - Z * se), float(b + Z * se)], "trend_p": float(p),
+        "week1_effect": float(trend.params["treat"]), "incremental_night_orders": float(inc_orders),
+        "fees_waived": float(fee_given_up), "free_night_orders": int(trt.night_orders.sum()),
+        "total_margin_change": float(inc_margin)}, indent=2))
     print("\n".join(md))
 
 
