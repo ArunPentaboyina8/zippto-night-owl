@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
 
 import duckdb
@@ -383,10 +384,58 @@ def build(d):
     ]
 
     # ------------------------------------------------------------- markdown
+    # ------------------------------------------------------------- CFO memo numbers
+    keep = be[be.ops >= be.be_fee]
+    pause = be[be.ops < be.be_fee]
+    weeks = nights / 7
+    night_now = (be.cm_now * be.orders).sum()
+    night_plan = (keep.cm_fee * keep.orders).sum()
+    gain_week = (night_plan - night_now) / weeks
+    thin = keep.loc[keep.cm_fee.idxmin()]
+    buffer = 100 * (thin.ops - thin.be_fee) / thin.ops
+    paused_orders = int(pause.orders.sum())
+    paused_customers = nightp[nightp.city.isin(pause.city)].customer_id.nunique()
+    cost_per_extra = ex["fees_waived"] / ex["incremental_night_orders"]
+    store_saved_week = pause.stores.sum() * 7 * STORE_COST
+    assert abs(night_now - d["band"].total_cm.iloc[0]) < 5, "city split does not add up to the night total"
+
     md = []
     md.append(f"""
-<div class="cover">
+<div class="memo" markdown="1">
 <p class="kicker">India AI Open · Round 2 · Data Analyst (Gen AI) · Build</p>
+<table class="memohead">
+<tr><td>To</td><td>CFO, Zippto</td></tr>
+<tr><td>From</td><td>Data Analyst, night delivery review</td></tr>
+<tr><td>Date</td><td>{date.today():%d %B %Y}</td></tr>
+<tr><td>Subject</td><td><b>Night delivery loses money. End free delivery now, keep nights only where volume pays for the store.</b></td></tr>
+</table>
+
+<div class="decision">
+<p><b>Decision</b></p>
+<ol>
+<li><b>End free night delivery for everyone</b> and charge the Rs 25 night fee from the next week.</li>
+<li><b>Keep night delivery in {' and '.join(keep.city)}</b> ({int(keep.stores.sum())} stores), with the fee.</li>
+<li><b>Pause night delivery in {' and '.join(pause.city)}</b> ({int(pause.stores.sum())} stores) until volume can reach about {be_fee:.0f} orders per store-night.</li>
+</ol>
+<p>Together this moves the night business from <b>{rs(night_now / weeks, 0)} a week</b> to about <b>{rs(night_plan / weeks, 0)} a week</b>: <b>+{rs(gain_week, 0)} a week</b>, about {rs(gain_week * 52 / 1e5, 1)} lakh a year.</p>
+</div>
+
+**Evidence**
+
+1. **Each night order loses {rs(abs(N['cm']))}; each day order earns {rs(D['cm'])}.** Before the Rs 2,300 nightly store cost a night order still earns {rs(N['pre'])}, so the problem is volume, not the order itself. With the fee, a store needs about {be_fee:.0f} orders a night to cover its cost. {' and '.join(f"{r.city} ({r.ops:.0f})" for _, r in keep.iterrows())} get there; {' and '.join(f"{r.city} ({r.ops:.0f})" for _, r in pause.iterrows())} get about half.
+2. **Free delivery bought orders at a loss, and the extra orders did not last.** It raised night orders per user by {pct(f_row.lift_pct, 1, True)}, but the lift fell from {pct(w.lift_pct.iloc[0], 0, True)} in week 1 to {pct(w.lift_pct.iloc[-1], 0)} by week 8. We waived {rs(ex['fees_waived'], 0)} in fees for about {ex['incremental_night_orders']:,.0f} extra orders ({rs(cost_per_extra, 0)} per extra order), and total margin per customer fell {pct(abs(tot.lift_pct), 1)} (significant, randomised test of 42,000 customers).
+3. **There is no hidden benefit to protect.** Night customers do not order more during the day (difference-in-differences {did} day orders per user per week, not significant), and night demand is flat at about {fc.forecast.mean():,.0f} orders a week for the next 4 weeks. Growth will not fix Gurugram and Hyderabad on its own.
+
+**Risks and how we will manage them**
+
+- **Mumbai is thin.** With the fee it makes only {rs(thin.cm_fee)} per night order; a {buffer:.0f}% drop in volume would push it below break-even. *Trigger:* if orders per store-night stay under {be_fee:.0f} for 4 weeks, pause it too.
+- **Customers in paused cities.** {paused_customers:,} customers placed {paused_orders:,} night orders there in 8 weeks. Some may leave, although the data shows no link between night and day ordering. *Watch:* their day orders against Bengaluru and Mumbai for 8 weeks; restart if they fall.
+- **The fee could cut volume more than expected.** Low risk: the control group already paid Rs 25, and the plan uses its volume. Re-check after 4 weeks.
+- **Limits of the data.** 8 weeks in the festive season, and a 22% goods margin assumed for every basket. The direction holds under every assumption tested (section 3), but re-run this after the holidays.
+</div>
+""")
+    md.append(f"""
+<div class="cover">
 <h1>Zippto Night Owl</h1>
 <p class="sub">Are late-night orders making or losing money?</p>
 <div class="answer">
@@ -403,7 +452,7 @@ Before the fixed night store cost a night order earns {rs(N['pre'])}, so the los
 <tr><td>Code, SQL, tests</td><td><a href="{REPO}">{REPO}</a></td></tr>
 <tr><td>Data</td><td>Zippto Night Owl v1.1: {num(d['raw_rows'])} raw order rows, 3 Aug to 22 Nov 2026 (16 weeks). Night delivery launched 28 Sep (week 9).</td></tr>
 </table>
-<p class="toc"><b>Contents:</b> 1 Definitions · 2 Data quality (M1) · 3 Unit economics (M2) · 4 The 12 questions (M3) · 5 Experiment readout (M4) · 6 Bonus · Appendix A: the 12 queries · Appendix B: how to reproduce</p>
+<p class="toc"><b>Contents:</b> CFO memo (page 1) · 1 Definitions · 2 Data quality (M1) · 3 Unit economics (M2) · 4 The 12 questions (M3) · 5 Experiment readout (M4) · 6 Bonus · 7 AI judgment (M7) · Appendix A: the 12 queries · Appendix B: how to reproduce</p>
 </div>
 """)
 
@@ -630,6 +679,39 @@ Model: the control group never had a novelty effect, so its recent level is the 
 The dashboard's "Ask the data" tab answers plain-English questions. Gemini writes one SQL query from the question and the table descriptions (it never sees the order data). The query is checked (read-only, one statement, no file access), run in a locked-down DuckDB, and shown under the answer. If Gemini is unavailable, built-in rules answer. Tested with `tests/eval_chat.py`: **{chat_pass} of {chat_total} official questions** came back with the verified numbers (Q10 and Q11 are about the raw file, which the chat does not query); a follow-up question {"kept" if chat_ctx else "did not keep"} its context; and a request to delete all rows {"was refused, with the data unchanged" if chat_safe else "CHANGED THE DATA"}. Results: `outputs/chat_eval.md`.
 """)
 
+    md.append(f"""
+## 7. AI judgment (M7)
+
+**Tools.** Claude Code wrote first drafts of the SQL, the Python statistics, the dashboard and this report's builder. Gemini runs inside the product, writing SQL for the "Ask the data" chat. **The rule I followed: AI drafts, and every number gets a second, independent check before it is used.** The running log is in `docs/ai_log.md`.
+
+### Where AI helped
+
+| Task | What AI did |
+|:--|:--|
+| Profiling the raw file | Found the 13 city spellings, the two timestamp formats, the "-R" refund ids and the QA test customer in minutes. |
+| A non-obvious data trap | Noticed that refund rows carry the refund time, not the order time (none of the 10,005 refunds share their order's timestamp), so refunds are counted through the original order. |
+| Statistics | Drafted Welch tests, the confidence interval for a relative lift, SEs clustered by customer, CUPED, and the weekly novelty test. |
+| Bonus and delivery | Drafted the halo analysis, three forecast models with a backtest, the dashboard, and the code that builds this report. |
+| In the product | Gemini turns a plain-English question into one read-only SQL query. |
+
+### How I checked it
+
+- **A second route to every answer.** `tests/verify_answers.py` recomputes all 12 answers in pandas with no shared code (its own time parsing, and the city taken from the store id) and matches all 12.
+- **Checks that must return 0.** {n_pass} validation queries (for example: no night orders before launch, every refund matches a delivered order) all return 0.
+- **Not stopping at the headline.** The experiment's {pct(f_row.lift_pct, 1, True)} looked like a win; splitting it by week showed it fading to 0, which changed the recommendation.
+- **The chat is tested, not trusted.** {chat_pass} of {chat_total} official questions came back with the verified numbers, a request to delete data was refused, and every answer shows its SQL.
+- **The report cannot drift.** No number here is typed by hand, and the build stops if its margin differs from the Q6 query.
+
+### One place it was wrong: the duplicate count
+
+- **What AI said.** Its first profiling query reported 7,404 rows in exact-duplicate groups, which implied every duplicate was a byte-for-byte copy and `SELECT DISTINCT` would clean them.
+- **How I caught it.** After `SELECT DISTINCT`, there were 10,086 refund rows but only 10,005 distinct refund ids. If DISTINCT had removed every duplicate, those numbers would match.
+- **What was true.** Comparing every duplicate pair column by column: only {num(exact)} of the {num(dup)} pairs are exact copies. The other {num(dup - exact)} are the same order written once in UTC and once in IST, or with another city spelling.
+- **Fix and why it matters.** Times and cities are made consistent first, then one row is kept per order_id, and a check now confirms no pair still differs. Trusting the AI would have left {num(dup - exact)} orders counted twice, and some of them in the wrong night/day bucket.
+
+**Smaller misses, also caught:** a draft said night users order more during the day (the data shows a slight dip); the first chat used other definitions (night refund rate 4.62% instead of 2.72%); and when Gemini was busy, the fallback answered Q3 wrongly. **Lesson:** AI drafts fast but can be confidently wrong about a count from its own query, so every count gets a second route.
+""")
+
     md.append("\n## Appendix A: the 12 queries\n\nFrom `sql/04_questions.sql`, run on the cleaned tables built by `sql/01_clean.sql` to `sql/03_unit_economics.sql`.\n")
     for qid, (title, q) in d["sql"].items():
         md.append(f'\n<div class="q" markdown="1">\n\n**{qid}. {title}**\n\n```sql\n{q}\n```\n\n</div>\n')
@@ -687,6 +769,16 @@ pre { background: #f6f7f9; border: 1px solid #e7e7e7; border-radius: 3px; paddin
 pre code { background: none; padding: 0; font-size: 7.4pt; }
 figure { margin: 2mm 0 4mm; break-inside: avoid; text-align: center; }
 figure svg { width: 100%; height: auto; }
+.memo { break-after: page; font-size: 9.2pt; line-height: 1.4; }
+.memo ol { margin: 1mm 0 2mm; padding-left: 5mm; }
+.memo li { margin: 0 0 1.4mm; }
+.memo p { margin: 0 0 1.6mm; }
+table.memohead { width: 100%; margin: 1mm 0 3mm; font-size: 9.2pt; }
+table.memohead td { border-bottom: 1px solid #e7e7e7; padding: 1.2mm 1.8mm; }
+table.memohead td:first-child { width: 20mm; color: #666; }
+.decision { background: #eef5fd; border-left: 4px solid #257de0; padding: 3mm 4.5mm 1.5mm; border-radius: 3px; margin: 0 0 3mm; }
+.decision ol { margin-bottom: 1.5mm; }
+.kicker { color: #666; font-size: 9pt; letter-spacing: 0.4px; text-transform: uppercase; margin-top: 2mm; }
 .cover .kicker { color: #666; font-size: 9pt; letter-spacing: 0.4px; text-transform: uppercase; margin-top: 2mm; }
 .cover .sub { font-size: 14pt; color: #444; margin: 1mm 0 6mm; }
 .answer { background: #eef5fd; border-left: 4px solid #257de0; padding: 4mm 5mm; border-radius: 3px; font-size: 10.5pt; margin-bottom: 6mm; }

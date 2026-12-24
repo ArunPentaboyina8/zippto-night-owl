@@ -105,3 +105,17 @@ independent query before it went into the report.
   unless marked), a "|" in "|SMD|" split a table cell in two, week 8 printed as "-0%", and the chat result
   showed "0 of 0" because the script looked for the wrong word in `outputs/chat_eval.md`. All four were found
   by reading the pages, not by the code, and fixed.
+
+## 2026-12-24: CFO memo and AI judgment section
+
+### Where AI helped
+- Drafted the 1-page CFO memo (page 1 of the report) and section 7 (AI judgment) from this log.
+
+### How I checked it
+- The memo's money figures are computed in `src/build_report.py` from the same city break-even table as
+  section 3, not typed in. The build stops if the four cities' night margin does not add up to the night
+  total in `margin_by_hour_band` (Rs -631,513 over 8 weeks = Rs -78,939 a week).
+- The plan figure (about Rs 18,500 a week) uses the control group's margin per order at today's volume for
+  Bengaluru and Mumbai, and 0 for the paused cities. Checked by hand: 10,070 x 10.67 + 8,973 x 4.52 =
+  Rs 148,005 over 8 weeks.
+- The memo was rendered and read to make sure it fits on one page.
