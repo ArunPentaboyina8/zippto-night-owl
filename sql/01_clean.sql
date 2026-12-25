@@ -65,7 +65,8 @@ SELECT
     CAST(r.delivered_minutes AS DOUBLE)      AS delivered_minutes,
     CAST(r.is_test AS BOOLEAN)               AS is_test_flag,
     -- Test orders: flag OR the QA customer OR a 'T' order id. In this data
-    -- all three agree (911 unique rows), but we take the union to be safe.
+    -- all three agree (and GMV = Rs 1) on every test row: 917 raw rows,
+    -- 900 orders after de-duplication. We take the union to be safe.
     (CAST(r.is_test AS BOOLEAN)
        OR r.customer_id = 'C_TEST_QA'
        OR r.order_id LIKE 'T%')              AS is_test
