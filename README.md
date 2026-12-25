@@ -4,7 +4,7 @@ India AI Open, Round 2, Data Analyst (Gen AI) build.
 
 **What I built, in 3 lines.** Cleaned 340k raw Zippto orders in SQL (3,702 duplicates, UTC to IST, 900 test orders, refunds linked back) and built per-order contribution margin: night orders lose Rs 21.52 vs +Rs 97.17 by day, because Gurugram and Hyderabad get ~23 orders per store-night against ~37 needed. Experiment: free delivery lifted night orders 14.9% but faded to 0% by week 8 and cut margin. Live Streamlit dashboard with Gemini ask-the-data chat, forecast and a CFO memo: charge Rs 25, keep Bengaluru and Mumbai, pause the other two.
 
-- Live dashboard: https://zippto-night-owl-jrzayb25tb2zbcnwxeaedg.streamlit.app/
+- Live dashboard: https://zippto-night-owl-jrzayb25tb2zbcnwxeaedg.streamlit.app/ (free Streamlit hosting sleeps when idle: if you see "Zzzz", click "Yes, get this app back up!"; no login, about 30 seconds)
 - Report with the CFO memo (page 1): [report/Zippto_Night_Owl_Report.pdf](report/Zippto_Night_Owl_Report.pdf)
 - Design decisions and FAQ: [docs/decisions_faq.md](docs/decisions_faq.md)
 
